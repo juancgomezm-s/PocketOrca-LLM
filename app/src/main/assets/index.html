@@ -646,7 +646,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
           <div class="quant" id="mcQuant"></div>
         </div>
         <button id="btnPick" onclick="AndroidBridge.pickModel()">
-          <svg class="ic" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span data-i18n="浏览选择 GGUF">浏览选择 GGUF</span>
+          <svg class="ic" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>GGUF / LiteRT-LM</span>
         </button>
       </div>
 
@@ -670,6 +670,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
         <div class="seg" id="engineSeg">
           <button data-profile="htp" class="active">NPU</button>
           <button data-profile="ocl">GPU</button>
+          <button data-profile="litert">LiteRT GPU</button>
           <button data-profile="cpu">CPU</button>
           <button data-profile="mtp">MTP</button>
         </div>
@@ -1175,7 +1176,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
 
     <div class="w-card">
       <div class="w-title" data-i18n="使用须知">使用须知</div>
-      <p data-i18n="· 仅支持 GGUF 格式模型，软件本身不含任何模型文件，请自行下载">· 仅支持 GGUF 格式模型，软件本身不含任何模型文件，请自行下载</p>
+      <p>llama.cpp · .gguf &nbsp; / &nbsp; LiteRT GPU · .litertlm</p>
       <p data-i18n="· 推理时长时间高负载占用 CPU / GPU / NPU，可能导致发热、降频、卡顿，极端情况下其他应用可能被系统终止">· 推理时长时间高负载占用 CPU / GPU / NPU，可能导致发热、降频、卡顿，极端情况下其他应用可能被系统终止</p>
       <p data-i18n="· 长时间运行请保持通风散热，勿覆盖机身；出现过热告警请立即停止使用">· 长时间运行请保持通风散热，勿覆盖机身；出现过热告警请立即停止使用</p>
       <p data-i18n="· 模型的质量与输出内容由所加载的模型决定，与本软件无关">· 模型的质量与输出内容由所加载的模型决定，与本软件无关</p>

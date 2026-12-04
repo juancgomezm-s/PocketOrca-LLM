@@ -386,7 +386,8 @@ public class MainActivity extends Activity {
             prefs.edit().putString("dir", dir.getAbsolutePath()).apply();
             for (File entry : entries) {
                 if (entry.isDirectory()) dirs.add(entry);
-                else if (entry.isFile() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".gguf"))
+                else if (entry.isFile() && (entry.getName().toLowerCase(Locale.ROOT).endsWith(".gguf")
+                        || (!importing && entry.getName().toLowerCase(Locale.ROOT).endsWith(".litertlm"))))
                     models.add(entry);
             }
         }
@@ -399,7 +400,7 @@ public class MainActivity extends Activity {
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         String status = "";
         if (entries == null) status = es ? "Sin acceso de lectura" : en ? "Cannot read folder" : tw ? "無法讀取目錄" : "无法读取目录";
-        else if (dirs.isEmpty() && models.isEmpty()) status = es ? "Sin carpetas ni modelos GGUF" : en ? "No folders or GGUF models" : tw ? "沒有資料夾或 GGUF 模型" : "没有文件夹或 GGUF 模型";
+        else if (dirs.isEmpty() && models.isEmpty()) status = es ? "Sin carpetas ni modelos compatibles" : en ? "No folders or compatible models" : tw ? "沒有資料夾或 GGUF 模型" : "没有文件夹或 GGUF 模型";
         path.setText(dir.getAbsolutePath() + (status.isEmpty() ? "" : "\n" + status));
         path.setPadding(pad, pad, pad, pad);
         path.setTextIsSelectable(true);

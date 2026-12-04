@@ -18,3 +18,8 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+.gradle/
+.kotlin/
+local.properties
+*.hprof

@@ -45,6 +45,7 @@
         <!-- targetSdk 31+ gate: vendor public libs are hidden from the app
              classloader namespace unless declared here. Required by the ocl/cpu
              profiles (JNI in-process loads libOpenCL.so via the sphal channel). -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false"/>
         <uses-native-library android:name="libOpenCL.so" android:required="false"/>
 
         <!-- vc182: Shizuku V3 客户端标记。Shizuku app 据此主动把 binder 分发给本应用各进程，
@@ -176,7 +177,7 @@
              exported=false：非同 uid 的调用直接被系统拒绝，不新增对外接口面。 -->
         <provider
             android:name=".mcp.shell.ShellProxyProvider"
-            android:authorities="com.dawoer.npullm.shellproxy"
+            android:authorities="${applicationId}.shellproxy"
             android:exported="false"
             android:multiprocess="false"/>
 
@@ -186,7 +187,7 @@
              :mcp 侧只需 checkSelfPermission（uid 级，无需 binder）。 -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="com.dawoer.npullm.shizuku"
+            android:authorities="${applicationId}.shizuku"
             android:enabled="true"
             android:exported="true"
             android:multiprocess="false"

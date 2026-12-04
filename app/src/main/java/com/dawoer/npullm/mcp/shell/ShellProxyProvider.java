@@ -24,7 +24,7 @@ import com.dawoer.npullm.mcp.shizuku.ShizukuShell;
  */
 public final class ShellProxyProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "com.dawoer.npullm.shellproxy";
+    public static final String AUTHORITY = com.dawoer.npullm.BuildConfig.APPLICATION_ID + ".shellproxy";
     public static final String M_STATE = "state";
     public static final String M_RUN = "run";
     public static final String K_CMD = "cmd";
