@@ -65,9 +65,9 @@ The dual-engine ARM64 preview uses Gradle 8.11.1, JDK 21, Android SDK 36 and bui
 gradle :app:assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `com.dawoer.npullm.dual`. The build verifies downloaded archives and uses the Snapdragon ARM64 package b12977 from llama.cpp v1.1.1. It retains the original PocketOrca v1.5.2 auxiliary service libraries.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `com.dawoer.npullm.dual`. The build verifies downloaded archives and uses the Snapdragon ARM64 package b13041 from llama.cpp. It retains the original PocketOrca v1.5.2 auxiliary service libraries.
 
-Choose **LiteRT GPU** and select a local **.litertlm** model for text chat or the CLI. This backend uses LiteRT-LM 0.18.1. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
+Choose **LiteRT GPU** and select a local **.litertlm** model for text chat or the CLI. This backend uses LiteRT-LM 0.20.1. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
 
 ## Performance
 
