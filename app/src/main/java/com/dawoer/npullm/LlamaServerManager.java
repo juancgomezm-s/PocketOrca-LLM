@@ -271,7 +271,7 @@ final class LlamaServerManager {
     private boolean isJniProfile(String profileId) {
         // v1.2.2: cpu 改走 exec（NDK 运行时）；仅 ocl 需要 JNI in-process
         //（GPU 必须经 sphal 拿 vendor libOpenCL，exec 子进程拿不到）。
-        return "ocl".equals(profileId);
+        return "ocl".equals(profileId) || "adreno-b13041".equals(profileId);
     }
 
     /** v1.4.0: profiles.json "engine" field — "bmoe" routes to the BmoeAdapter
@@ -579,7 +579,7 @@ final class LlamaServerManager {
         final String nativeDir = ctx.getApplicationInfo().nativeLibraryDir;
         // v0.4.1 fix: argv[0] MUST be an absolute path — profileBinary() only
         // returns the bare jniLibs filename.
-        final String exePath = isJniProfile(profileId)
+        final String exePath = "ocl".equals(profileId)
                 ? nativeDir + "/libllmoclsrv.so"
                 : nativeDir + "/" + profileBinary(profileId);
         lastSlotSave = slotsOn;

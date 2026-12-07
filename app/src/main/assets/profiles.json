@@ -21,6 +21,12 @@
       "args": "--load-mode none -m {MODEL} --ctx-size 8192 -fa on --cache-reuse 256 -ctk q8_0 -ctv q8_0 -ngl 99",
       "requires": []
     },
+    "adreno-b13041": {
+      "name": "Adreno b13041 (OpenCL)",
+      "binary": "libllamaserver.so",
+      "args": "--load-mode none -m {MODEL} --ctx-size 8192 -fa on --cache-reuse 256 -ctk q8_0 -ctv q8_0 -ngl 99 --device GPUOpenCL",
+      "requires": []
+    },
     "cpu": {
       "name": "CPU (4 threads)",
       "binary": "libllamaserver.so",
