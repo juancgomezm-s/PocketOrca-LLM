@@ -783,14 +783,22 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
       <div id="verLine">1.5.2 · llama.cpp (MIT)</div>
 
       <details class="card gpu-panel" id="gpuPanel">
-        <summary>Comparar GPU y Adreno b13041</summary>
-        <label for="gpuPrompt">Prompt para ambos perfiles</label>
+        <summary>Comparar cuatro perfiles de Gemma 4 E4B</summary>
+        <div class="comparison-files">
+          <button id="chooseGguf">Elegir GGUF</button><span id="selectedGguf">Sin seleccionar</span>
+          <button id="chooseLite">Elegir .litertlm</button><span id="selectedLite">Sin seleccionar</span>
+        </div>
+        <label for="gpuPrompt">Prompt para los cuatro perfiles</label>
         <textarea id="gpuPrompt" rows="2" maxlength="2048">Explica en español cómo funciona la memoria caché de un procesador y da un ejemplo práctico.</textarea>
-        <p class="gpu-sub">GGUF seleccionado · 64 tokens de salida · temperatura 0 · sin reutilizar el prompt</p>
+        <p class="gpu-sub">Hasta 64 tokens de salida · temperatura 0 · sin reutilizar el prompt</p>
         <button id="gpuBegin">Ejecutar comparación</button>
         <button id="gpuCancel" hidden>Cancelar</button>
         <p id="gpuStatus" aria-live="polite"></p><p class="gpu-sub" id="gpuConfig"></p>
-        <div id="gpuResults" class="gpu-results"></div>
+        <div class="comparison-scroll" role="region" aria-label="Resultados por perfil" tabindex="0">
+          <table class="comparison-table"><thead><tr>
+            <th>Perfil</th><th>Prefill<br>tok/s</th><th>Generación<br>tok/s</th><th>Tokens<br>entrada / salida</th><th>Dispositivo observado</th><th>Capas en GPU</th>
+          </tr></thead><tbody id="gpuResults"></tbody></table>
+        </div>
       </details>
     </div>
 

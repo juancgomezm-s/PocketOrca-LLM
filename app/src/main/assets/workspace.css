@@ -14,3 +14,10 @@
 .history-find details{margin:8px 0;padding:8px;border:1px solid var(--border);border-radius:8px}
 #archiveReader{user-select:text;overflow-wrap:anywhere}#archiveReader strong{display:block;margin-top:10px}
 #archiveReader pre{white-space:pre-wrap;background:var(--surface2);border-radius:6px;padding:8px}
+
+.comparison-files{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;margin:10px 0}
+.comparison-files span{overflow-wrap:anywhere}.comparison-scroll{max-width:100%;overflow-x:auto}
+.comparison-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.comparison-table th,.comparison-table td{text-align:left;padding:7px;border-bottom:1px solid var(--border)}
+.comparison-table th:first-child{position:sticky;left:0;background:var(--surface);min-width:85px}
+.comparison-table pre{white-space:pre-wrap;overflow-wrap:anywhere}.comparison-table thead{color:var(--dim)}

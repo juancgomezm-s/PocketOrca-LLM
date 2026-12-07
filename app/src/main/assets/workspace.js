@@ -13,34 +13,53 @@
         return Number.isFinite(value) && value > 0 ? value.toFixed(2) + " tok/s" : "Sin dato";
     }
 
+    const formats = {gguf:"selectedGguf", litertlm:"selectedLite"};
+    const files = {};
+    window.onBenchmarkModel = (format, file) => {
+        if (!Object.hasOwn(formats,format) || !file?.path) return;
+        files[format] = file;
+        el(formats[format]).textContent = file.name;
+        localStorage.setItem("comparison.file." + format, JSON.stringify(file));
+    };
+    for (const format of Object.keys(formats)) {
+        try { window.onBenchmarkModel(format, JSON.parse(localStorage.getItem("comparison.file." + format))); } catch (_) {}
+    }
+    el("chooseGguf").onclick = () => bridge("pickBenchmarkModel","gguf");
+    el("chooseLite").onclick = () => bridge("pickBenchmarkModel","litertlm");
+
     function draw(report) {
         el("gpuBegin").disabled = !!report.running;
         el("gpuCancel").hidden = !report.running;
+        for (const id of ["chooseGguf","chooseLite","gpuPrompt"]) el(id).disabled = !!report.running;
         el("gpuStatus").textContent = report.phase;
-        el("gpuConfig").textContent = report.model + " · contexto " + report.context +
+        el("gpuConfig").textContent = [report.model,report.liteModel].filter(Boolean).join(" / ") + " · contexto " + report.context +
             " · hilos " + (report.threads || "auto") + " · " + report.prompt;
         const output = el("gpuResults");
         output.replaceChildren();
-        for (const row of report.rows || []) {
-            const card = node("article");
-            card.className = "gpu-run";
-            card.append(node("strong", row.profile));
-            const dl = node("dl");
-            for (const [label, value] of [
-                ["Dispositivo observado", row.device || "Sin confirmar"],
-                ["Capas en GPU", row.layers == null ? "Sin dato" : row.layers + " / " + row.total],
-                ["Prefill", rate(row.prompt_per_second)],
-                ["Generación", rate(row.predicted_per_second)],
-                ["Tokens de entrada / salida", (row.prompt_n ?? "—") + " / " + (row.predicted_n ?? "—")]
-            ]) dl.append(node("dt",label), node("dd",value));
-            card.append(dl);
-            if (row.error) card.append(node("p",row.error));
-            if (row.evidence) {
-                const detail = node("details");
-                detail.append(node("summary","Registro del motor"),node("pre",row.evidence));
-                card.append(detail);
+        for (const label of ["GPU","Adreno b13041","LiteRT CPU","LiteRT GPU"]) {
+            const row = report.rows?.find(item => item.profile === label);
+            const tr = node("tr");
+            const title = node("th",label);
+            title.scope = "row";
+            tr.append(title);
+            const counts = row ? (row.prompt_n ?? "—") + " / " + (row.predicted_n ?? "—") : "—";
+            for (const value of [rate(row?.prompt_per_second),rate(row?.predicted_per_second),counts,
+                row?.device || "Sin confirmar",row?.layers == null ? "Sin dato" : row.layers + " / " + row.total])
+                tr.append(node("td",value));
+            output.append(tr);
+            if (row?.error || row?.evidence) {
+                const info = node("td");
+                info.colSpan = 6;
+                if (row.error) info.append(node("p",row.error));
+                if (row.evidence) {
+                    const details = node("details");
+                    details.append(node("summary","Registro de " + label),node("pre",row.evidence));
+                    info.append(details);
+                }
+                const detailsRow = node("tr");
+                detailsRow.append(info);
+                output.append(detailsRow);
             }
-            output.append(card);
         }
     }
 
@@ -53,11 +72,11 @@
         if (!report.running) localStorage.setItem(storeKey, raw);
     }
     el("gpuBegin").onclick = () => {
-        if (!model || !model.path) {
-            el("gpuStatus").textContent = "Selecciona un GGUF en la página del servidor.";
+        if (!files.gguf || !files.litertlm) {
+            el("gpuStatus").textContent = "Selecciona el GGUF y el .litertlm de Gemma 4 E4B.";
             return;
         }
-        const error = bridge("compareGpu", model.path, el("gpuPrompt").value, ctxSize, threads);
+        const error = bridge("compareGpu", files.gguf.path, files.litertlm.path, el("gpuPrompt").value, ctxSize, threads);
         if (error !== "") el("gpuStatus").textContent = error || "Comparación no disponible.";
         else { last = ""; poll(); }
     };

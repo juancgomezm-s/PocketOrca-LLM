@@ -19,15 +19,17 @@ internal class LiteRtServer(
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
     private val gate = Semaphore(1)
-    private val engine = Engine(EngineConfig(modelPath = modelPath,
+    private val engineConfig = EngineConfig(modelPath = modelPath,
         backend = if (useCpu) Backend.CPU(threadCount = threads.takeIf { it > 0 }) else Backend.GPU(),
-        maxNumTokens = context.takeIf { it > 0 }, cacheDir = cacheDir))
+        maxNumTokens = context.takeIf { it > 0 }, cacheDir = cacheDir)
+    private lateinit var engine: Engine
     @Volatile private var closing = false
     @Volatile private var active: Conversation? = null
 
     fun open() {
         try {
             ExperimentalFlags.enableBenchmark = true
+            engine = Engine(engineConfig)
             engine.initialize()
             start(SOCKET_READ_TIMEOUT, false)
         } catch (e: Throwable) {
@@ -89,7 +91,7 @@ internal class LiteRtServer(
                 thinkingConfig = body.optJSONObject("chat_template_kwargs")?.let { ThinkingConfig(it.optBoolean("enable_thinking")) },
                 systemInstruction = system.takeIf { it.isNotEmpty() }?.let { Contents.of(it.joinToString("\n")) },
                 samplerConfig = SamplerConfig(topK = body.optInt("top_k", 40), topP = body.optDouble("top_p", 0.95),
-                    temperature = body.optDouble("temperature", 0.7)))
+                    temperature = body.optDouble("temperature", 0.7), seed = body.optInt("seed", 0)))
             val convo = engine.createConversation(config)
             active = convo
             if (!body.optBoolean("stream")) {
@@ -130,7 +132,7 @@ internal class LiteRtServer(
         response.put("usage", JSONObject().put("prompt_tokens", stats.lastPrefillTokenCount)
             .put("completion_tokens", stats.lastDecodeTokenCount)
             .put("total_tokens", stats.lastPrefillTokenCount + stats.lastDecodeTokenCount))
-        val timings = JSONObject().put("predicted_n", stats.lastDecodeTokenCount)
+        val timings = JSONObject().put("prompt_n", stats.lastPrefillTokenCount).put("predicted_n", stats.lastDecodeTokenCount)
         if (stats.lastDecodeTokensPerSecond.isFinite()) timings.put("predicted_per_second", stats.lastDecodeTokensPerSecond)
         if (stats.lastPrefillTokensPerSecond.isFinite()) timings.put("prompt_per_second", stats.lastPrefillTokensPerSecond)
         return response.put("timings", timings)
