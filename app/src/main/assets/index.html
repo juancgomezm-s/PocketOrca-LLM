@@ -675,8 +675,9 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
           <button data-profile="litert">LiteRT GPU</button>
           <button data-profile="litert-cpu">LiteRT CPU</button>
           <button data-profile="cpu">CPU</button>
-          <button data-profile="mtp">MTP</button>
         </div>
+        <label class="prow" id="mtpOption"><span>MTP / decodificación especulativa</span><input type="checkbox" id="enableMtp"></label>
+        <div class="phint">Se aplica al iniciar el motor. Requiere un modelo compatible.</div>
         <div id="moeEngine" style="display:none">
           <div class="seg" id="moeSeg">
             <button data-profile="moe" class="active" style="pointer-events:none">MOE</button>
@@ -898,7 +899,6 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
     <div class="page" id="pageChat">
       <div class="omni-tools">
         <button id="historyToggle" aria-controls="historyFind" aria-expanded="false" aria-label="Abrir conversaciones">☰</button>
-        <button id="chatModelLink" onclick="gotoPage('pageServer');bridge('pickModel')">Modelo</button>
         <button id="gpuShortcut">Rendimiento</button>
       </div>
       <aside class="history-find" id="historyFind" hidden aria-label="Conversaciones">

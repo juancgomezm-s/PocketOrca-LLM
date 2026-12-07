@@ -197,15 +197,15 @@
         } catch (_) { el("archiveStatus").textContent = "Espacio de almacenamiento insuficiente."; }
     };
     el("drawerClose").onclick = () => el("historyToggle").click();
-    function refreshModel() {
-        let status;
-        try { status = JSON.parse(bridge("getStatus") || "{}"); } catch (_) { status = {}; }
-        const label = status.modelName || model?.name || "Elegir modelo";
-        el("chatModelLink").textContent = label + " ▾";
-        el("chatModelLink").title = label;
-    }
-    new MutationObserver(refreshModel).observe(el("pageChat"), {attributes:true,attributeFilter:["class"]});
-    refreshModel();
+    const mtp = el("enableMtp");
+    mtp.checked = localStorage.getItem("pocketorca.mtp") === "on" || profileId === "mtp";
+    mtp.onchange = () => localStorage.setItem("pocketorca.mtp",mtp.checked ? "on" : "off");
+    if (profileId === "mtp") { setProfile("htp"); mtp.onchange(); }
+    const startSelected = doStart;
+    doStart = options => {
+        const supported = ["htp","ocl","cpu","adreno-b13041","litert","litert-cpu"].includes(options.profileId);
+        startSelected({...options, profileId: supported && mtp.checked ? options.profileId + "+mtp" : options.profileId});
+    };
     el("historyQuery").oninput = findMessages;
     try { const saved = localStorage.getItem(storeKey); if (saved) draw(JSON.parse(saved)); } catch (_) {}
     setInterval(() => { if (!document.hidden && el("gpuPanel").open) poll(); }, 750);

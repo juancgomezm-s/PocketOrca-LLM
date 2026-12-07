@@ -456,13 +456,15 @@ final class LlamaServerManager {
                 noKvOffload, ubatchSize, sleepIdleSeconds, "q8_0", "", false, false, null, null);
     }
 
-    synchronized void start(final String modelPath, final String profileId, final int newPort,
+    synchronized void start(final String modelPath, final String requestedProfile, final int newPort,
                             final int ctxSize, final String reasoning,
                             final int threads, final boolean noKvOffload, final int ubatchSize,
                             final int sleepIdleSeconds, final String kvSel,
                             final String powerMode, final boolean slotsOn,
                             final boolean publicOn, final String apiKey,
                             final String extraArgs) {
+        final boolean mtpRequested = requestedProfile != null && requestedProfile.endsWith("+mtp");
+        final String profileId = mtpRequested ? requestedProfile.substring(0, requestedProfile.length()-4) : requestedProfile;
         if (GpuComparison.busyForCaller()) return;
         if (state == ST_STARTING || state == ST_RUNNING) return;
         port = newPort;
@@ -497,7 +499,7 @@ final class LlamaServerManager {
             try {
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
                         newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), ctxSize, lastApiKey,
-                        liteRtCpu, threads);
+                        liteRtCpu, threads, mtpRequested);
                 server.open();
                 liteRt = server;
                 pushState(ST_RUNNING, label);
@@ -552,19 +554,19 @@ final class LlamaServerManager {
         // profile dies later with a raw engine error. Both now fail fast in
         // plain language (Ace3P 1013: user burned a session discovering this).
         final boolean npuProfile = "htp".equals(profileId) || "mtp".equals(profileId);
-        if (npuProfile && "llama".equals(profileEngine(profileId))) {
+        if ((npuProfile || mtpRequested) && "llama".equals(profileEngine(profileId))) {
             final String mpath2 = resolveModelPath2(modelPath);
             if (mpath2 != null) {
                 StringBuilder quantErr = new StringBuilder();
                 GgufProbe.Result pr = GgufProbe.probe(new java.io.File(mpath2), quantErr);
                 if (pr.parsed) {
-                    if ("mtp".equals(profileId) && !pr.hasMtp) {
+                    if (("mtp".equals(profileId) || mtpRequested) && !pr.hasMtp) {
                         logLine(UiLanguage.text("[预检] MTP 档但模型无 blk.*.nextn 张量（非 MTP 版本）", "[Comprobación] El modelo carece de tensores blk.*.nextn para MTP."));
                         pushState(ST_ERROR, UiLanguage.text("此模型不是 MTP 版本——请选用文件名带 MTP 的 GGUF，或改用 NPU 档", "Selecciona un GGUF con MTP o usa el perfil NPU."));
                         return;
                     }
-                    if (!GgufProbe.npuQuantSupported(pr.ftype)
-                            || (pr.ftype <= 0 && quantErr.length() > 0 && !GgufProbe.npuQuantSupported(-1))) {
+                    if (npuProfile && (!GgufProbe.npuQuantSupported(pr.ftype)
+                            || (pr.ftype <= 0 && quantErr.length() > 0 && !GgufProbe.npuQuantSupported(-1)))) {
                         String qn = pr.ftype > 0 ? ftypeName((int) pr.ftype)
                                 : (quantErr.length() > 0 ? quantErr.toString() : UiLanguage.text("未知量化", "Cuantización desconocida"));
                         logLine(UiLanguage.text("[预检] 量化 ", "[Comprobación] Cuantización ") + qn + UiLanguage.text(" 不在 NPU 白名单（", " fuera de la lista de la NPU (")
@@ -587,7 +589,7 @@ final class LlamaServerManager {
                 : nativeDir + "/" + profileBinary(profileId);
         lastSlotSave = slotsOn;
         String[] cmd = buildCommand(exePath,
-                profileArgs(profileId), modelPath,
+                profileArgs(profileId) + (mtpRequested ? " --spec-type draft-mtp --spec-draft-n-max 1" : ""), modelPath,
                 publicOn ? "0.0.0.0" : "127.0.0.1", newPort, ctxSize, reasoning,
                 threads, noKvOffload, ubatchSize, sleepIdleSeconds,
                 slotsOn ? slotsDir(ctx).getAbsolutePath() : null, extraArgs,
