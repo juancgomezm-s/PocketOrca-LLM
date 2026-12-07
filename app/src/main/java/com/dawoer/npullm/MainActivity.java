@@ -1581,6 +1581,12 @@ public class MainActivity extends Activity {
             return GpuComparison.begin(a.server, path, litePath, prompt, context, threads);
         }
 
+        @JavascriptInterface public void copyChatCode(String code) {
+            MainActivity a = act.get();
+            if (a != null) a.runOnUiThread(() -> a.getSystemService(android.content.ClipboardManager.class)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Código",code)));
+        }
+
         @JavascriptInterface public String gpuComparisonStatus() { return GpuComparison.status(); }
         @JavascriptInterface public void cancelGpuComparison() { GpuComparison.cancel(); }
 
@@ -1609,13 +1615,13 @@ public class MainActivity extends Activity {
                     port, ctxSize, reasoning, threads, noKvOffload, ubatchSize, sleepIdleSeconds,
                     publicOn, keyOn, kvSel == null ? "" : kvSel,
                     powerMode == null ? "" : powerMode, extraArgs);
+            ServerService.start(a.getApplicationContext());
             new Thread(() -> {
                 a.server.start(modelPath, profileId, port, ctxSize, reasoning,
                         threads, noKvOffload, ubatchSize, sleepIdleSeconds, kvSel, powerMode,
                         slotsOn,
                         publicOn, apiKey, extraArgs);
-                // T5: promote to foreground service while running
-                ServerService.start(a.getApplicationContext());
+
             }, "bridge-start").start();
             return "{\"ok\":true}";
         }

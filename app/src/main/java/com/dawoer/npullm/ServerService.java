@@ -264,6 +264,7 @@ public class ServerService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             LlamaServerManager m = LlamaServerManager.peek();
+            clearRebornArgs(this);
             if (m != null) new Thread(() -> m.stop(), "notif-stop").start();
             stopSelf();
             return START_NOT_STICKY;
@@ -276,7 +277,7 @@ public class ServerService extends Service {
             // (it survived as a reparented child) or relaunch it from persisted
             // args; leave quietly when the user had stopped the server before.
             // Runs off-main: the health probe can block up to seconds.
-            if (reborn || (flags & START_FLAG_REDELIVERY) != 0) {
+            if (reborn || (intent == null && hasRebornArgs(this)) || (flags & START_FLAG_REDELIVERY) != 0) {
                 new Thread(() -> {
                     if (adoptOrReborn() == REBORN_NONE) stopSelf();
                 }, "reborn").start();
@@ -340,7 +341,8 @@ public class ServerService extends Service {
     private int adoptOrReborn() {
         final Context app = getApplicationContext();
         final LlamaServerManager m = LlamaServerManager.get(app, new HeadlessUi());
-        if (m.isRunning()) return REBORN_ADOPTED; // raced: manager already up
+        m.setNotifier(new NotifierImpl(this));
+        if (m.isRunning() || m.isStarting()) return REBORN_ADOPTED; // raced: manager already up
         final int port = m.currentPort();
         final java.util.concurrent.atomic.AtomicBoolean adopted =
                 new java.util.concurrent.atomic.AtomicBoolean(false);

@@ -161,6 +161,7 @@ final class LlamaServerManager {
     private int port = 8080;
     // last-applied sampling params (spec §4: request-level, live-updatable
     // via setSampling; statusJson echoes them so the CLI page can restore UI)
+    private volatile String lastModelName = "";
     private volatile String lastProfile = "htp";
     // vc132: remember the 对外开放 choice of the current/last exec so statusJson
     // can tell the UI which host form to display (0.0.0.0 run → LAN IP, else
@@ -466,6 +467,7 @@ final class LlamaServerManager {
         if (state == ST_STARTING || state == ST_RUNNING) return;
         port = newPort;
         lastProfile = profileId;
+        lastModelName = new File(modelPath).getName();
         // vc132: display-source for the endpoint card (publicOn ⇒ LAN IP form).
         lastPublicOn = publicOn;
         // vc119: remember both new selectors (bmoe returns early below, so the
@@ -697,6 +699,7 @@ final class LlamaServerManager {
             j.put("running", state == ST_RUNNING);
             j.put("port", port);
             j.put("profile", lastProfile);
+            if (isRunning()) j.put("modelName", lastModelName);
             // vc132: endpoint display form — true ⇒ 0.0.0.0 bind (LAN IP shown)
             j.put("publicOn", lastPublicOn);
             JSONObject p = new JSONObject();

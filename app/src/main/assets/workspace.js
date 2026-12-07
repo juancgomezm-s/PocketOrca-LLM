@@ -116,21 +116,52 @@
         catch (_) { return []; }
     }
 
-    // Render saved answers with DOM nodes so model output stays inert.
+    const markdown = window.markdownit({html:false,linkify:false}).disable(["image","link","autolink"]);
     function renderMessage(target, text) {
-        let code = null;
-        for (const line of text.split("\n")) {
-            if (line.startsWith("```")) {
-                if (code) code = null;
-                else { code = node("pre"); target.append(code); }
-            } else if (code) code.append(document.createTextNode(line + "\n"));
-            else {
-                const title = line.match(/^#{1,6} (.+)$/);
-                target.append(node(title ? "h4" : "p", title ? title[1] : line));
-            }
+        const article = node("div");
+        article.className = "answer-markdown";
+        article.innerHTML = markdown.render(text);
+        for (const block of article.querySelectorAll("pre > code")) {
+            const button = node("button","Copiar código");
+            button.onclick = () => {
+                bridge("copyChatCode",block.textContent);
+                button.textContent = "Copiado";
+            };
+            block.parentElement.before(button);
         }
+        target.append(article);
     }
 
+    const originalDone = window.onChatDone;
+    window.onChatDone = function(code, timings) {
+        originalDone.call(this,code,timings);
+        const current = window._chatUI;
+        if (!current || !chatBody) return;
+        current.body.replaceChildren();
+        renderMessage(current.body,chatBody);
+        const summary = node("details");
+        summary.className = "answer-metrics";
+        summary.append(node("summary","Estadísticas"));
+        let stats;
+        try { stats = JSON.parse(timings || "{}") || {}; } catch (_) { stats = {}; }
+        const values = [
+            ["Tokens generados",stats.completion_tokens],
+            ["Primer token (ms)",stats.first_token_ms],
+            ["Tiempo total (ms)",stats.total_ms]
+        ];
+        for (const [label,value] of values) if (Number.isFinite(value)) summary.append(node("p",label + " · " + value));
+        summary.append(node("p",el("chatStats").textContent));
+        current.bubble.append(summary);
+    };
+    const plainBubble = chatAddBubble;
+    chatAddBubble = function(role,text) {
+        const bubble = plainBubble(role,text);
+        if (role !== "user" && typeof text === "string") {
+            bubble.replaceChildren();
+            renderMessage(bubble,text);
+        }
+        return bubble;
+    };
     function showArchive() {
         const list = el("archiveList");
         list.replaceChildren();
@@ -165,6 +196,16 @@
             el("archiveStatus").textContent = "Conversación guardada en este dispositivo.";
         } catch (_) { el("archiveStatus").textContent = "Espacio de almacenamiento insuficiente."; }
     };
+    el("drawerClose").onclick = () => el("historyToggle").click();
+    function refreshModel() {
+        let status;
+        try { status = JSON.parse(bridge("getStatus") || "{}"); } catch (_) { status = {}; }
+        const label = status.modelName || model?.name || "Elegir modelo";
+        el("chatModelLink").textContent = label + " ▾";
+        el("chatModelLink").title = label;
+    }
+    new MutationObserver(refreshModel).observe(el("pageChat"), {attributes:true,attributeFilter:["class"]});
+    refreshModel();
     el("historyQuery").oninput = findMessages;
     try { const saved = localStorage.getItem(storeKey); if (saved) draw(JSON.parse(saved)); } catch (_) {}
     setInterval(() => { if (!document.hidden && el("gpuPanel").open) poll(); }, 750);
