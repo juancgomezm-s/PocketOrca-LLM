@@ -30,3 +30,6 @@
 .answer-markdown{white-space:normal;overflow-wrap:anywhere;user-select:text}.answer-markdown p,.answer-markdown ul,.answer-markdown ol,.answer-markdown pre{margin:.55em 0}.answer-markdown ul,.answer-markdown ol{padding-left:1.6em}
 .answer-markdown pre{max-width:100%;overflow:auto;white-space:pre;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px}.answer-markdown table{display:block;overflow:auto}.answer-markdown td,.answer-markdown th{padding:4px 8px;border:1px solid var(--border)}
 .answer-markdown button,.answer-metrics{font-size:.85em;color:var(--dim)}.answer-metrics{margin-top:8px}
+
+.reasoning-stream{margin:0 0 10px;border-left:2px solid var(--primary-hi);padding-left:10px;color:var(--dim)}
+.reasoning-stream div{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}

@@ -81,11 +81,6 @@
         else { last = ""; poll(); }
     };
     el("gpuCancel").onclick = () => bridge("cancelGpuComparison");
-    el("gpuShortcut").onclick = () => {
-        gotoPage("pageServer");
-        el("gpuPanel").open = true;
-        el("gpuPanel").scrollIntoView({block:"start"});
-    };
     function findMessages() {
         const list = el("historyResults");
         list.replaceChildren();
@@ -132,6 +127,23 @@
         target.append(article);
     }
 
+    window.onChatReasoning = piece => {
+        const current = window._chatUI;
+        if (!piece || !current) return;
+        chatThink += piece;
+        if (!current.reasoningText) {
+            const panel = node("details");
+            panel.className = "reasoning-stream";
+            panel.open = true;
+            current.reasoningText = document.createTextNode("");
+            const content = node("div");
+            content.append(current.reasoningText);
+            panel.append(node("summary","Razonamiento"),content);
+            current.think.replaceWith(panel);
+        }
+        current.reasoningText.appendData(piece);
+        chatFollow(el("chatScroll"));
+    };
     const originalDone = window.onChatDone;
     window.onChatDone = function(code, timings) {
         originalDone.call(this,code,timings);

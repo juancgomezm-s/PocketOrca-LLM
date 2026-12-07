@@ -53,6 +53,10 @@ internal class LiteRtServer(
     private fun error(status: Response.Status, message: String) =
         json(status, JSONObject().put("error", JSONObject().put("message", message)))
 
+    // Compression can retain short SSE events until the response ends.
+    override fun useGzipWhenAccepted(response: Response): Boolean =
+        response.mimeType != "text/event-stream" && super.useGzipWhenAccepted(response)
+
     override fun serve(session: IHTTPSession): Response {
         if (session.uri == "/health") return json(Response.Status.OK, JSONObject().put("status","ok"))
         if (!apiKey.isNullOrEmpty() && session.headers["authorization"] != "Bearer $apiKey")
