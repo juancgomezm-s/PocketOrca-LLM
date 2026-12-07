@@ -1562,6 +1562,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String compareGpu(String path, String prompt, int context, int threads) {
+            MainActivity a = act.get();
+            if (a == null || a.server == null) return "Servicio no disponible.";
+            return GpuComparison.begin(a.server, path, prompt, context, threads);
+        }
+
+        @JavascriptInterface public String gpuComparisonStatus() { return GpuComparison.status(); }
+        @JavascriptInterface public void cancelGpuComparison() { GpuComparison.cancel(); }
+
+        @JavascriptInterface
         public String startServer(final String modelPath, final String profileId, final int port,
                                   final int ctxSize, final String reasoning,
                                   final int threads, final boolean noKvOffload,
@@ -1575,6 +1585,7 @@ public class MainActivity extends Activity {
             // vc104: the local key is auto-generated and Keystore-sealed in a
             // DEDICATED slot (KeyStoreBox.ensureLocal) — never the CLI remote
             // endpoint key. The WebView sends only the switch state.
+            if (GpuComparison.busyForCaller()) return "{\"ok\":false}";
             final String apiKey = keyOn ? KeyStoreBox.ensureLocal(a.getApplicationContext()) : null;
             // v1.3.1: persist launch args so a swipe-away kill ("remove task")
             // can relaunch the server even if the orphan child also died.
@@ -1600,6 +1611,7 @@ public class MainActivity extends Activity {
         public String stopServer() {
             MainActivity a = act.get();
             if (a == null || a.server == null) return "{\"ok\":false}";
+            if (GpuComparison.busyForCaller()) return "{\"ok\":false}";
             // v1.3.1: user-initiated stop must NOT be resurrected by the alarm.
             ServerService.clearRebornArgs(a.getApplicationContext());
             new Thread(() -> a.server.stop(), "bridge-stop").start();

@@ -462,6 +462,7 @@ final class LlamaServerManager {
                             final String powerMode, final boolean slotsOn,
                             final boolean publicOn, final String apiKey,
                             final String extraArgs) {
+        if (GpuComparison.busyForCaller()) return;
         if (state == ST_STARTING || state == ST_RUNNING) return;
         port = newPort;
         lastProfile = profileId;
@@ -630,7 +631,8 @@ final class LlamaServerManager {
     }
 
     synchronized void stop() {
-        if (state == ST_READY || state == ST_ERROR) return;
+        if (GpuComparison.busyForCaller()) return;
+        if ((state == ST_READY || state == ST_ERROR) && jniServer == null && jniThread == null) return;
         // adopted orphan has no Process handle — kill the port owner by name
         if (liteRt != null) {
             liteRt.shutdown();

@@ -504,6 +504,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
 #paramsCliCard.open #paramsCliHead .chev { transform: rotate(90deg); }
 #btnSend { padding: 10px; font-size: 14px; }
 </style>
+<link rel="stylesheet" href="workspace.css">
 </head>
 <body>
 
@@ -780,6 +781,17 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
 
       <button id="btnMain" onclick="onMainButton()" data-i18n="启动服务">启动服务</button>
       <div id="verLine">1.5.2 · llama.cpp (MIT)</div>
+
+      <details class="card gpu-panel" id="gpuPanel">
+        <summary>Comparar GPU y Adreno b13041</summary>
+        <label for="gpuPrompt">Prompt para ambos perfiles</label>
+        <textarea id="gpuPrompt" rows="2" maxlength="2048">Explica en español cómo funciona la memoria caché de un procesador y da un ejemplo práctico.</textarea>
+        <p class="gpu-sub">GGUF seleccionado · 64 tokens de salida · temperatura 0 · sin reutilizar el prompt</p>
+        <button id="gpuBegin">Ejecutar comparación</button>
+        <button id="gpuCancel" hidden>Cancelar</button>
+        <p id="gpuStatus" aria-live="polite"></p><p class="gpu-sub" id="gpuConfig"></p>
+        <div id="gpuResults" class="gpu-results"></div>
+      </details>
     </div>
 
     <!-- ================= CLI PAGE ================= -->
@@ -876,6 +888,23 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
 
     <!-- ================= CHAT PAGE ================= -->
     <div class="page" id="pageChat">
+      <div class="omni-tools"><strong>Conversación</strong>
+        <button id="historyToggle" aria-expanded="false">Historial</button>
+        <button id="gpuShortcut">Rendimiento</button>
+        <button onclick="gotoPage('pageRag')">Fuentes RAG</button>
+      </div>
+      <div class="history-find" id="historyFind" hidden>
+        <label for="historyQuery">Buscar en esta conversación</label>
+        <input id="historyQuery" type="search" placeholder="Palabra o frase">
+        <div class="history-results" id="historyResults"></div>
+        <details><summary>Conversaciones guardadas</summary>
+          <input id="archiveTitle" type="text" maxlength="80" placeholder="Nombre de la conversación" aria-label="Nombre de la conversación">
+          <button id="archiveSave">Guardar conversación actual</button>
+          <p id="archiveStatus" aria-live="polite"></p>
+          <div class="history-results" id="archiveList"></div>
+          <article id="archiveReader"></article>
+        </details>
+      </div>
       <div id="chatScroll" style="flex:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:10px; padding:4px 0 8px;"></div>
       <div id="chatToBottom" onclick="chatScrollToBottom()" title="回到最新" style="position:fixed; right:18px; bottom:150px; z-index:6; width:40px; height:40px; border-radius:20px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:18px; line-height:38px; text-align:center; display:none; box-shadow:0 2px 8px rgba(0,0,0,.35);">↓</div>
       <div id="chatStats" class="dim-line" style="text-align:center; flex:none; min-height:16px;"></div>
@@ -1189,5 +1218,6 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
 
 <script src="es.js"></script>
 <script src="app.js"></script>
+<script src="workspace.js"></script>
 </body>
 </html>
