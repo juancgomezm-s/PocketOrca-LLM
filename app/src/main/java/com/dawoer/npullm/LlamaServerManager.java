@@ -481,22 +481,25 @@ final class LlamaServerManager {
         log.clear();
         stopping.set(false);
 
-        boolean useLiteRt = "litert".equals(profileId);
+        boolean liteRtCpu = "litert-cpu".equals(profileId);
+        boolean useLiteRt = liteRtCpu || "litert".equals(profileId);
         if (useLiteRt != modelPath.toLowerCase(java.util.Locale.ROOT).endsWith(".litertlm")) {
-            pushState(ST_ERROR, "LiteRT GPU: .litertlm | llama.cpp: .gguf");
+            pushState(ST_ERROR, "LiteRT: .litertlm | llama.cpp: .gguf");
             return;
         }
         if (useLiteRt) {
             lastSlotSave = false;
-            pushState(ST_STARTING, "LiteRT GPU…");
+            String label = liteRtCpu ? "LiteRT CPU" : "LiteRT GPU";
+            pushState(ST_STARTING, label + "…");
             try {
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
-                        newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), ctxSize, lastApiKey);
+                        newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), ctxSize, lastApiKey,
+                        liteRtCpu, threads);
                 server.open();
                 liteRt = server;
-                pushState(ST_RUNNING, "LiteRT GPU");
+                pushState(ST_RUNNING, label);
             } catch (Exception | LinkageError e) {
-                logLine("[LiteRT GPU] " + e);
+                logLine("[" + label + "] " + e);
                 pushState(ST_ERROR, e.toString());
             }
             return;

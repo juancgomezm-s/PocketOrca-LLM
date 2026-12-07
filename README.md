@@ -67,7 +67,7 @@ gradle :app:assembleDebug
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `com.dawoer.npullm.dual`. The build verifies downloaded archives and uses the Snapdragon ARM64 package b13041 from llama.cpp. It retains the original PocketOrca v1.5.2 auxiliary service libraries.
 
-Choose **LiteRT GPU** and select a local **.litertlm** model for text chat or the CLI. This backend uses LiteRT-LM 0.20.1. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
+Choose **LiteRT CPU** or **LiteRT GPU** and select a local **.litertlm** model for text chat or the CLI. Both profiles use LiteRT-LM 0.20.1. The CPU profile uses the selected thread count. The Android Kotlin API exposes a single GPU backend without a Vulkan selector. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
 
 ## Performance
 

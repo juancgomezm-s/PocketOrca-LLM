@@ -15,11 +15,12 @@ import kotlin.concurrent.thread
 @OptIn(ExperimentalApi::class)
 internal class LiteRtServer(
     host: String, port: Int, modelPath: String, cacheDir: String, context: Int,
-    private val apiKey: String?
+    private val apiKey: String?, useCpu: Boolean, threads: Int
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
     private val gate = Semaphore(1)
-    private val engine = Engine(EngineConfig(modelPath = modelPath, backend = Backend.GPU(),
+    private val engine = Engine(EngineConfig(modelPath = modelPath,
+        backend = if (useCpu) Backend.CPU(threadCount = threads.takeIf { it > 0 }) else Backend.GPU(),
         maxNumTokens = context.takeIf { it > 0 }, cacheDir = cacheDir))
     @Volatile private var closing = false
     @Volatile private var active: Conversation? = null
