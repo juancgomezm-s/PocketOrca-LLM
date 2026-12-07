@@ -48,7 +48,7 @@ internal class LiteRtServer(
     }
 
     private fun json(status: Response.Status, body: JSONObject) =
-        newFixedLengthResponse(status, "application/json", body.toString())
+        newFixedLengthResponse(status, "application/json; charset=utf-8", body.toString())
 
     private fun error(status: Response.Status, message: String) =
         json(status, JSONObject().put("error", JSONObject().put("message", message)))
@@ -70,8 +70,11 @@ internal class LiteRtServer(
         try {
             if (closing) return error(Response.Status.SERVICE_UNAVAILABLE, "Engine stopping")
             val fields = mutableMapOf<String, String>()
+            if (session.headers["content-type"]?.contains("charset=", ignoreCase = true) != true)
+                session.headers["content-type"] = "application/json; charset=utf-8"
             session.parseBody(fields)
             val body = JSONObject(fields["postData"] ?: "")
+            require(body.optJSONArray("tools")?.length() ?: 0 == 0) { "LiteRT 当前仅支持文本对话，请关闭工具模式。" }
             val messages = body.getJSONArray("messages")
             val history = mutableListOf<Message>()
             val system = mutableListOf<String>()

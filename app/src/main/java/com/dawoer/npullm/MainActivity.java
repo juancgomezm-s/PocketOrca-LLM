@@ -1685,6 +1685,9 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean hasLiteRt() { return true; }
+
+        @JavascriptInterface
         public void pickModel() {
             MainActivity a = act.get();
             if (a == null) return;
