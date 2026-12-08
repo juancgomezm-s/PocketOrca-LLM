@@ -46,6 +46,7 @@
              classloader namespace unless declared here. Required by the ocl/cpu
              profiles (JNI in-process loads libOpenCL.so via the sphal channel). -->
         <uses-native-library android:name="libvndksupport.so" android:required="false"/>
+        <uses-native-library android:name="libcdsprpc.so" android:required="false"/>
         <uses-native-library android:name="libOpenCL.so" android:required="false"/>
 
         <!-- vc182: Shizuku V3 客户端标记。Shizuku app 据此主动把 binder 分发给本应用各进程，

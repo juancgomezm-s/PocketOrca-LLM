@@ -490,17 +490,21 @@ final class LlamaServerManager {
         stopping.set(false);
 
         boolean liteRtCpu = "litert-cpu".equals(profileId);
-        boolean useLiteRt = liteRtCpu || "litert".equals(profileId);
+        boolean liteRtNpu = "litert-npu".equals(profileId);
+        boolean useLiteRt = liteRtCpu || liteRtNpu || "litert".equals(profileId);
         if (useLiteRt != modelPath.toLowerCase(java.util.Locale.ROOT).endsWith(".litertlm")) {
             pushState(ST_ERROR, "LiteRT: .litertlm | llama.cpp: .gguf");
             return;
         }
         if (useLiteRt) {
             lastSlotSave = false;
-            String label = liteRtCpu ? "LiteRT CPU" : "LiteRT GPU";
+            String label = liteRtNpu ? "LiteRT NPU" : liteRtCpu ? "LiteRT CPU" : "LiteRT GPU";
             pushState(ST_STARTING, label + "…");
             try {
                 File file = new File(modelPath);
+                String nativeDir = ctx.getApplicationInfo().nativeLibraryDir;
+                if (liteRtNpu && !LiteRtCapabilities.inspect(file, nativeDir).getNpu())
+                    throw new IllegalArgumentException(UiLanguage.text("此模型与设备的 NPU 不兼容", "Este modelo no es compatible con la NPU del dispositivo."));
                 boolean composite = ModelFileHelper.isQwenComposite(file);
                 if (composite && file.length() != 2698231808L)
                     throw new IllegalArgumentException(UiLanguage.text("模型文件大小不符", "El tamaño del archivo no coincide con la publicación") + " (" + file.length() + " / 2698231808 bytes)");
@@ -509,14 +513,14 @@ final class LlamaServerManager {
                 logLine("[" + label + "] " + file.getName() + " · ctx=" + tokens + " · MTP=" + mtpRequested);
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
                         newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
-                        liteRtCpu, threads, mtpRequested);
-                if (composite && !liteRtCpu)
+                        liteRtCpu, threads, mtpRequested, liteRtNpu ? nativeDir : null);
+                if (composite && !liteRtCpu && !liteRtNpu)
                     logLine("[LiteRT GPU] SoC=" + android.os.Build.SOC_MODEL + " · " + server.gpuPipeline()
                             + " · FP32 · cache=off");
                 try {
                     server.open();
                 } catch (Exception gpuError) {
-                    if (composite && !liteRtCpu) {
+                    if (composite && !liteRtCpu && !liteRtNpu) {
                         logLine("[LiteRT GPU] " + gpuError);
                         if (!ModelFileHelper.matchesPublishedQwen(file))
                             throw new java.io.IOException(UiLanguage.text("模型 SHA-256 不匹配",

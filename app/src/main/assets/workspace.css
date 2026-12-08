@@ -32,3 +32,5 @@
 @media(max-width:420px){#chatActions button[style*="width:40px"]{width:clamp(32px,9vw,38px)!important}}
 #modelLimits{font-size:.85em;color:var(--dim)}
 #ctxSeg button:disabled{opacity:.42}
+
+#engineSeg button:disabled{opacity:.4}

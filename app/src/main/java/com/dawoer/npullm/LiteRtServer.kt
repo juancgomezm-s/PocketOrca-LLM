@@ -16,17 +16,21 @@ import kotlin.concurrent.thread
 @OptIn(ExperimentalApi::class)
 internal class LiteRtServer(
     host: String, port: Int, modelPath: String, cacheDir: String, context: Int,
-    private val apiKey: String?, useCpu: Boolean, threads: Int, mtpRequested: Boolean
+    private val apiKey: String?, useCpu: Boolean, threads: Int, mtpRequested: Boolean, private val npuLibraryDir: String?
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
     private val qwenComposite = ModelFileHelper.isQwenComposite(File(modelPath))
-    private val useAdrenoIr = qwenComposite && !useCpu &&
+    private val useAdrenoIr = qwenComposite && !useCpu && npuLibraryDir == null &&
         (android.os.Build.SOC_MODEL.startsWith("SM8550", ignoreCase = true) ||
             android.os.Build.MODEL.startsWith("SM-S918", ignoreCase = true))
     private val gate = Semaphore(1)
     private val engineConfig = EngineConfig(modelPath = modelPath,
-        backend = if (useCpu) Backend.CPU(threadCount = threads.takeIf { it > 0 }) else Backend.GPU(),
-        activationDataType = if (qwenComposite && !useCpu) ActivationDataType.FLOAT32 else null,
+        backend = when {
+            npuLibraryDir != null -> Backend.NPU(nativeLibraryDir = npuLibraryDir)
+            useCpu -> Backend.CPU(threadCount = threads.takeIf { it > 0 })
+            else -> Backend.GPU()
+        },
+        activationDataType = if (qwenComposite && !useCpu && npuLibraryDir == null) ActivationDataType.FLOAT32 else null,
         speculativeDecodingConfig = SpeculativeDecodingConfig(
             if (mtpRequested) SpeculativeDecodingMode.ON else SpeculativeDecodingMode.OFF),
         maxNumTokens = context.takeIf { it > 0 }, cacheDir = if (qwenComposite) ":nocache" else cacheDir)
@@ -36,6 +40,14 @@ internal class LiteRtServer(
 
     fun open() {
         try {
+            npuLibraryDir?.let { directory ->
+                // QNN opens the DSP skeleton via FastRPC, outside the Android linker.
+                for ((key, separator) in listOf("ADSP_LIBRARY_PATH" to ";", "LD_LIBRARY_PATH" to ":")) {
+                    val paths = android.system.Os.getenv(key).orEmpty().split(separator)
+                    if (directory !in paths)
+                        android.system.Os.setenv(key, (listOf(directory) + paths.filter { it.isNotEmpty() }).joinToString(separator), true)
+                }
+            }
             ExperimentalFlags.enableBenchmark = true
             val previousIr = ExperimentalFlags.gpuUseIrModel
             try {

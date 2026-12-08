@@ -17,7 +17,7 @@
     }
     document.getElementById("acceleratorLabel").textContent = T("加速器");
 
-    const isLite = id => id === "litert" || id === "litert-cpu";
+    const isLite = id => id === "litert" || id === "litert-cpu" || id === "litert-npu";
     const profileKey = lite => "lastEngine." + (lite ? "lite" : "gguf");
     function accepts(file) {
         if (!file || !file.path) return false;
@@ -27,6 +27,10 @@
 
     function showModel(file) {
         model = accepts(file) ? file : null;
+        const npu = segment.querySelector('[data-profile="litert-npu"]');
+        npu.disabled = !toggle.checked || model?.supportsLiteRtNpu !== true;
+        if (profileId === "litert-npu" && npu.disabled) setProfile("litert");
+        syncParameters();
         window._moeIsMoe = false;
         window._moeProbePath = null;
         window._moeImported = false;
@@ -49,7 +53,7 @@
 
     function syncParameters() {
         params.classList.toggle("litert-params", toggle.checked);
-        params.classList.toggle("litert-gpu", profileId === "litert");
+        params.classList.toggle("litert-gpu", (profileId === "litert" || profileId === "litert-npu"));
         for (const button of buttons)
             button.setAttribute("aria-pressed", String(button.dataset.profile === profileId));
     }

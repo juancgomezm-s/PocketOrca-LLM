@@ -445,13 +445,19 @@ public class MainActivity extends Activity {
     }
 
     /** Metadata for a real file path — no SAF/Cursor involved. */
-    static String fileJson(File f) {
+    String fileJson(File f) {
         JSONObject j = new JSONObject();
         try {
             j.put("path", f.getPath());
             j.put("name", f.getName());
             j.put("sizeBytes", f.length());
-            j.put("supportsMtp", ModelMtpSupport.supports(f));
+            if (f.getName().toLowerCase(Locale.ROOT).endsWith(".litertlm")) {
+                LiteRtCapabilities caps = LiteRtCapabilities.inspect(f, getApplicationInfo().nativeLibraryDir);
+                j.put("supportsMtp", caps.getMtp());
+                j.put("supportsLiteRtNpu", caps.getNpu());
+            } else {
+                j.put("supportsMtp", ModelMtpSupport.supports(f));
+            }
             if (ModelFileHelper.isQwenComposite(f)) {
                 j.put("maxContext", ModelFileHelper.QWEN_COMPOSITE_CONTEXT);
             }
@@ -1751,10 +1757,10 @@ public class MainActivity extends Activity {
             if (p.startsWith("__bmoe__")) {
                 File f = new File(BmoeModelManager.modelsDir(a.getApplicationContext()),
                         p.substring("__bmoe__".length()));
-                return f.canRead() ? fileJson(f) : "";
+                return f.canRead() ? a.fileJson(f) : "";
             }
             File f = new File(p);
-            return f.canRead() ? fileJson(f) : "";
+            return f.canRead() ? a.fileJson(f) : "";
         }
 
         @JavascriptInterface public void copyChatCode(String code) {
