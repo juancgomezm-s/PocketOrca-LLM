@@ -360,20 +360,16 @@ public class MainActivity extends Activity {
     }
 
     private void openModelDirectory(boolean importing) {
-        openModelDirectory(importing, null);
-    }
-
-    private void openModelDirectory(boolean importing, String format) {
         File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         File saved = new File(prefs.getString("dir", downloads.getAbsolutePath()));
         web.evaluateJavascript("typeof LANG === 'string' ? LANG : ''", result -> {
             String lang = result == null ? "" : result.replace("\"", "");
             showModelDirectory(saved.isDirectory() ? saved : Environment.getExternalStorageDirectory(),
-                    importing, lang, format);
+                    importing, lang);
         });
     }
 
-    private void showModelDirectory(File dir, boolean importing, String lang, String format) {
+    private void showModelDirectory(File dir, boolean importing, String lang) {
         File root = Environment.getExternalStorageDirectory();
         File[] entries = dir.listFiles();
         boolean es = "es".equals(lang);
@@ -393,7 +389,7 @@ public class MainActivity extends Activity {
             prefs.edit().putString("dir", dir.getAbsolutePath()).apply();
             for (File entry : entries) {
                 if (entry.isDirectory()) dirs.add(entry);
-                else if (entry.isFile() && (format == null || entry.getName().toLowerCase(Locale.ROOT).endsWith("." + format)) && (entry.getName().toLowerCase(Locale.ROOT).endsWith(".gguf")
+                else if (entry.isFile() && (entry.getName().toLowerCase(Locale.ROOT).endsWith(".gguf")
                         || (!importing && entry.getName().toLowerCase(Locale.ROOT).endsWith(".litertlm"))))
                     models.add(entry);
             }
@@ -416,20 +412,18 @@ public class MainActivity extends Activity {
                 .setItems(items.toArray(new String[0]), (dlg, index) -> {
                     File selected = files.get(index);
                     if (index < files.size() - models.size()) {
-                        showModelDirectory(selected, importing, lang, format);
+                        showModelDirectory(selected, importing, lang);
                     } else if (importing) {
                         String err = BmoeModelManager.get(getApplicationContext()).startImport(selected.getPath());
                         if (err != null) evalJs("window.onBmoeDlStatus && window.onBmoeDlStatus("
                                 + jq("{\"phase\":\"error\",\"error\":" + JSONObject.quote(err) + "}") + ")");
-                    } else if (format != null) {
-                        evalJs("window.onBenchmarkModel(" + JSONObject.quote(format) + "," + fileJson(selected) + ")");
                     } else {
                         prefs.edit().putString("model", selected.getPath()).apply();
                         evalJs("window.onModelPicked && window.onModelPicked(" + fileJson(selected) + ")");
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null);
-        if (!dir.equals(root)) dialog.setNeutralButton(home, (dlg, which) -> showModelDirectory(root, importing, lang, format));
+        if (!dir.equals(root)) dialog.setNeutralButton(home, (dlg, which) -> showModelDirectory(root, importing, lang));
         dialog.show();
     }
 
@@ -1724,28 +1718,12 @@ public class MainActivity extends Activity {
             return f.canRead() ? fileJson(f) : "";
         }
 
-        @JavascriptInterface
-        public void pickBenchmarkModel(String format) {
-            MainActivity a = act.get();
-            if (a != null && ("gguf".equals(format) || "litertlm".equals(format)))
-                a.runOnUiThread(() -> a.openModelDirectory(false, format));
-        }
-
-        @JavascriptInterface
-        public String compareGpu(String path, String litePath, String prompt, int context, int threads) {
-            MainActivity a = act.get();
-            if (a == null || a.server == null) return "Servicio no disponible.";
-            return GpuComparison.begin(a.server, path, litePath, prompt, context, threads);
-        }
-
         @JavascriptInterface public void copyChatCode(String code) {
             MainActivity a = act.get();
             if (a != null) a.runOnUiThread(() -> a.getSystemService(android.content.ClipboardManager.class)
                     .setPrimaryClip(android.content.ClipData.newPlainText("Código",code)));
         }
 
-        @JavascriptInterface public String gpuComparisonStatus() { return GpuComparison.status(); }
-        @JavascriptInterface public void cancelGpuComparison() { GpuComparison.cancel(); }
 
         @JavascriptInterface
         public String startServer(final String modelPath, final String profileId, final int port,
@@ -1761,7 +1739,6 @@ public class MainActivity extends Activity {
             // vc104: the local key is auto-generated and Keystore-sealed in a
             // DEDICATED slot (KeyStoreBox.ensureLocal) — never the CLI remote
             // endpoint key. The WebView sends only the switch state.
-            if (GpuComparison.busyForCaller()) return "{\"ok\":false}";
             final String apiKey = keyOn ? KeyStoreBox.ensureLocal(a.getApplicationContext()) : null;
             // v1.3.1: persist launch args so a swipe-away kill ("remove task")
             // can relaunch the server even if the orphan child also died.
@@ -1787,7 +1764,6 @@ public class MainActivity extends Activity {
         public String stopServer() {
             MainActivity a = act.get();
             if (a == null || a.server == null) return "{\"ok\":false}";
-            if (GpuComparison.busyForCaller()) return "{\"ok\":false}";
             // v1.3.1: user-initiated stop must NOT be resurrected by the alarm.
             ServerService.clearRebornArgs(a.getApplicationContext());
             new Thread(() -> a.server.stop(), "bridge-stop").start();

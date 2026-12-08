@@ -13,12 +13,12 @@ fetch() {
         mv "$cache/$name.part" "$cache/$name"
     fi
 }
-fetch base.apk https://github.com/PocketOrca/PocketOrca-LLM/releases/download/v1.5.2/PocketOrca-LLM-v1.5.2-release.apk 3d2971211a08baab301e3123ad20499f9b39f848f5b9b6ae726326c2433a1e0e
+fetch base-1.5.3.apk https://github.com/PocketOrca/PocketOrca-LLM/releases/download/v1.5.3/PocketOrca-LLM-v1.5.3-release.apk dfc2ad54f1508c3adf02021514fc859e62d26e7093559f2c3fa6f5fbc1f233f1
 fetch ll.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13041/llama-b13041-bin-android-arm64-snapdragon.tar.gz 9b350d0260972944794e2a68134ba2ccb1744929e54a1c21b5dc8c0a5f3b01d2
 fetch sherpa.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.15/sherpa-onnx-1.12.15.aar 6994c53380846107b0363fee02fa9db6176c61c746a2315893c6b01e7f6d4c1d
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-unzip -qo "$cache/base.apk" 'lib/arm64-v8a/*' -d "$tmp"
+unzip -qo "$cache/base-1.5.3.apk" 'lib/arm64-v8a/*' -d "$tmp"
 tar xzf "$cache/ll.tar.gz" -C "$tmp"
 dst="$tmp/lib/arm64-v8a"
 src="$tmp/llama-b13041"

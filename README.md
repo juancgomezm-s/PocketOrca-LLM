@@ -21,6 +21,10 @@ Free forever · No ads · No in-app purchases
 > This app ships **no model files** — download a GGUF model yourself after installing (see [User Guide §2](docs/USER-GUIDE.md#2-download-models)).<br>
 > Built on [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT). Many thanks to the open-source community.
 
+## LiteRT-LM
+
+Choose a local `.litertlm` model in the service's model picker, select LiteRT GPU or LiteRT CPU and start the service. The text backend supports streaming chat, system and conversation history, the configured port and bearer key. Turn off chat tool mode when using LiteRT. Selecting a GGUF restores the previous GGUF engine.
+
 ## What is it
 
 PocketOrca-LLM turns your Snapdragon phone into an LLM server for your local network:
@@ -66,9 +70,9 @@ The dual-engine ARM64 preview uses Gradle 8.11.1, JDK 21, Android SDK 36 and bui
 gradle :app:assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `com.dawoer.npullm.dual`. The build verifies downloaded archives and uses the Snapdragon ARM64 package b13041 from llama.cpp. It retains the original PocketOrca v1.5.2 auxiliary service libraries.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `com.dawoer.npullm.dual`. The build verifies downloaded archives and uses the Snapdragon ARM64 package b13041 from llama.cpp. It retains the original PocketOrca v1.5.3 auxiliary service libraries.
 
-For a GGUF comparison on Snapdragon, use **GPU** for the existing JNI profile and **Adreno b13041** to select the b13041 OpenCL device explicitly. Both use the in-process server so Android can expose the vendor driver. Keep model and generation settings identical and check the log for GPUOpenCL and offloaded layers.
+For GGUF on Snapdragon, select **GPU** for the existing JNI profile and **Adreno b13041** to select the b13041 OpenCL device explicitly. Both use the in-process server so Android can expose the vendor driver. Keep model and generation settings identical and check the log for GPUOpenCL and offloaded layers.
 
 Choose **LiteRT CPU** or **LiteRT GPU** and select a local **.litertlm** model for text chat or the CLI. Both profiles use LiteRT-LM 0.20.1. The CPU profile uses the selected thread count. The Android Kotlin API exposes a single GPU backend without a Vulkan selector. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
 
