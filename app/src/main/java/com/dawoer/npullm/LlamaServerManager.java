@@ -504,10 +504,10 @@ final class LlamaServerManager {
                 File file = new File(modelPath);
                 String nativeDir = ctx.getApplicationInfo().nativeLibraryDir;
                 if (liteRtNpu && !LiteRtCapabilities.inspect(file, nativeDir).getNpu())
-                    throw new IllegalArgumentException(UiLanguage.text("此模型与设备的 NPU 不兼容", "Este modelo no es compatible con la NPU del dispositivo."));
+                    throw new IllegalArgumentException(UiLanguage.text("此模型与设备的 NPU 不兼容", "Este modelo no es compatible con la NPU del dispositivo.", "This model is incompatible with this device’s NPU.", "此模型與裝置的 NPU 不相容。"));
                 boolean composite = ModelFileHelper.isQwenComposite(file);
                 if (composite && file.length() != 2698231808L)
-                    throw new IllegalArgumentException(UiLanguage.text("模型文件大小不符", "El tamaño del archivo no coincide con la publicación") + " (" + file.length() + " / 2698231808 bytes)");
+                    throw new IllegalArgumentException(UiLanguage.text("模型文件大小不符", "El tamaño del archivo no coincide con la publicación", "The model file size differs from the published size", "模型檔案大小與發布版本不符") + " (" + file.length() + " / 2698231808 bytes)");
                 int tokens = composite ? Math.min(ctxSize > 0 ? ctxSize : ModelFileHelper.QWEN_COMPOSITE_CONTEXT,
                         ModelFileHelper.QWEN_COMPOSITE_CONTEXT) : ctxSize;
                 logLine("[" + label + "] " + file.getName() + " · ctx=" + tokens + " · MTP=" + mtpRequested);
@@ -524,7 +524,7 @@ final class LlamaServerManager {
                         logLine("[LiteRT GPU] " + gpuError);
                         if (!ModelFileHelper.matchesPublishedQwen(file))
                             throw new java.io.IOException(UiLanguage.text("模型 SHA-256 不匹配",
-                                    "El SHA-256 del modelo difiere del archivo publicado."), gpuError);
+                                    "El SHA-256 del modelo difiere del archivo publicado.", "The model SHA-256 differs from the published checksum.", "模型的 SHA-256 與發布版本不符。"), gpuError);
                         logLine("[LiteRT GPU] SHA-256 OK");
                     }
                     throw gpuError;

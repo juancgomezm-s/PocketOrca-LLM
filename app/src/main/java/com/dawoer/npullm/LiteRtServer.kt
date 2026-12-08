@@ -86,7 +86,7 @@ internal class LiteRtServer(
             val normalized = reply.trim().trim(' ', '.', '!', '"', '*', '`').toString()
             if (!normalized.equals(expected, ignoreCase = true)) {
                 val sample = normalized.take(80).replace(Regex("""\s+"""), " ")
-                throw IllegalStateException(UiLanguage.text("生成检查失败", "Falló la prueba de generación") +
+                throw IllegalStateException(UiLanguage.text("生成检查失败", "Falló la prueba de generación", "Generation check failed", "生成檢查失敗") +
                     " (expected=$expected, output=[$sample])")
             }
         }
@@ -113,41 +113,41 @@ internal class LiteRtServer(
     override fun serve(session: IHTTPSession): Response {
         if (session.uri == "/health") return json(Response.Status.OK, JSONObject().put("status","ok"))
         if (!apiKey.isNullOrEmpty() && session.headers["authorization"] != "Bearer $apiKey")
-            return error(Response.Status.UNAUTHORIZED, "Invalid API key")
+            return error(Response.Status.UNAUTHORIZED, UiLanguage.text("API 密钥无效", "Clave API no válida", "Invalid API key", "API 金鑰無效"))
         if (session.uri == "/v1/models") return json(Response.Status.OK, JSONObject().put("object","list")
             .put("data", JSONArray().put(JSONObject().put("id", model).put("object","model"))))
         if (session.uri != "/v1/chat/completions" || session.method != Method.POST)
-            return error(Response.Status.NOT_FOUND, "Unknown endpoint")
+            return error(Response.Status.NOT_FOUND, UiLanguage.text("未知端点", "Ruta desconocida", "Unknown endpoint", "未知端點"))
         if (!gate.tryAcquire(2, java.util.concurrent.TimeUnit.SECONDS))
-            return error(Response.Status.SERVICE_UNAVAILABLE, UiLanguage.text("引擎正在处理另一个请求", "El motor está atendiendo otra solicitud."))
+            return error(Response.Status.SERVICE_UNAVAILABLE, UiLanguage.text("引擎正在处理另一个请求", "El motor está atendiendo otra solicitud.", "The engine is processing another request.", "引擎正在處理另一個請求。"))
         var streamOwnsGate = false
         try {
-            if (closing) return error(Response.Status.SERVICE_UNAVAILABLE, "Engine stopping")
+            if (closing) return error(Response.Status.SERVICE_UNAVAILABLE, UiLanguage.text("引擎正在停止", "El motor se está deteniendo", "Engine stopping", "引擎正在停止"))
             val fields = mutableMapOf<String, String>()
             if (session.headers["content-type"]?.contains("charset=", ignoreCase = true) != true)
                 session.headers["content-type"] = "application/json; charset=utf-8"
             session.parseBody(fields)
             val body = JSONObject(fields["postData"] ?: "")
-            require(body.optJSONArray("tools")?.length() ?: 0 == 0) { "LiteRT 当前仅支持文本对话，请关闭工具模式。" }
+            require(body.optJSONArray("tools")?.length() ?: 0 == 0) { UiLanguage.text("LiteRT 当前仅支持文本对话，请关闭工具模式。", "LiteRT solo admite chat de texto. Desactiva las herramientas.", "LiteRT supports text chat only. Turn off tools.", "LiteRT 目前僅支援文字對話，請關閉工具模式。") }
             val messages = body.getJSONArray("messages")
             val history = mutableListOf<Message>()
             val system = mutableListOf<String>()
             var prompt = ""
             for (i in 0 until messages.length()) {
                 val message = messages.getJSONObject(i)
-                val text = message.get("content") as? String ?: throw IllegalArgumentException("LiteRT currently accepts text only")
+                val text = message.get("content") as? String ?: throw IllegalArgumentException(UiLanguage.text("LiteRT 仅接受文本", "LiteRT solo admite texto", "LiteRT currently accepts text only", "LiteRT 僅接受文字"))
                 val role = message.getString("role")
                 if (i == messages.length() - 1) {
-                    require(role == "user") { "Expected a final user message" }
+                    require(role == "user") { UiLanguage.text("最后一条消息必须来自用户", "El último mensaje debe ser del usuario", "Expected a final user message", "最後一則訊息必須來自使用者") }
                     prompt = text
                 } else when (role) {
                     "system" -> system.add(text)
                     "assistant" -> history.add(Message.model(text))
                     "user" -> history.add(Message.user(text))
-                    else -> throw IllegalArgumentException("Unsupported message role")
+                    else -> throw IllegalArgumentException(UiLanguage.text("不支持的消息角色", "Rol de mensaje no admitido", "Unsupported message role", "不支援的訊息角色"))
                 }
             }
-            require(prompt.isNotBlank()) { "Missing prompt" }
+            require(prompt.isNotBlank()) { UiLanguage.text("缺少提示词", "Falta el mensaje de entrada", "Missing prompt", "缺少提示詞") }
             val requestedOutput = body.optInt("max_tokens", -1).takeIf { it > 0 }
             val outputLimit = requestedOutput?.let { minOf(it, engineConfig.maxNumTokens ?: it) }
             val thinking = body.optJSONObject("chat_template_kwargs")?.let {
@@ -186,7 +186,7 @@ internal class LiteRtServer(
                         withStats(result("delta", null, "stop"), convo)
                     } catch (e: Exception) {
                         runCatching { convo.cancelProcess() }
-                        JSONObject().put("error", JSONObject().put("message", e.message ?: "Inference failed"))
+                        JSONObject().put("error", JSONObject().put("message", e.message ?: UiLanguage.text("推理失败", "Falló la inferencia", "Inference failed", "推理失敗")))
                     } finally {
                         try { convo.close() } catch (e: Exception) { android.util.Log.w("LiteRtServer", "Closing conversation", e) } finally { active = null; gate.release() }
                     }
@@ -197,7 +197,7 @@ internal class LiteRtServer(
             streamOwnsGate = true
             return newChunkedResponse(Response.Status.OK, "text/event-stream", pipe)
         } catch (e: Exception) {
-            return error(Response.Status.BAD_REQUEST, e.message ?: "Inference failed")
+            return error(Response.Status.BAD_REQUEST, e.message ?: UiLanguage.text("推理失败", "Falló la inferencia", "Inference failed", "推理失敗"))
         } finally { if (!streamOwnsGate) gate.release() }
     }
 

@@ -915,17 +915,17 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
     <!-- ================= CHAT PAGE ================= -->
     <div class="page" id="pageChat">
       <div class="omni-tools">
-        <button id="historyToggle" aria-controls="historyFind" aria-expanded="false" aria-label="Abrir conversaciones">☰</button>
+        <button id="historyToggle" aria-controls="historyFind" aria-expanded="false" data-workspace-aria="打开对话列表" aria-label="打开对话列表">☰</button>
       </div>
-      <aside class="history-find" id="historyFind" hidden aria-label="Conversaciones">
-        <div class="drawer-head"><strong>Conversaciones</strong><button id="drawerClose">Cerrar</button></div>
-        <button onclick="document.getElementById('drawerClose').click();gotoPage('pageRag')">Fuentes RAG</button>
-        <label for="historyQuery">Buscar en esta conversación</label>
-        <input id="historyQuery" type="search" placeholder="Palabra o frase">
+      <aside class="history-find" id="historyFind" hidden data-workspace-aria="对话列表" aria-label="对话列表">
+        <div class="drawer-head"><strong data-i18n="对话列表">对话列表</strong><button id="drawerClose" data-i18n="关闭对话列表">关闭对话列表</button></div>
+        <button onclick="document.getElementById('drawerClose').click();gotoPage('pageRag')" data-i18n="RAG 来源">RAG 来源</button>
+        <label for="historyQuery" data-i18n="搜索当前对话">搜索当前对话</label>
+        <input id="historyQuery" type="search" data-i18n-ph="单词或短语" placeholder="单词或短语">
         <div class="history-results" id="historyResults"></div>
-        <details open><summary>Conversaciones guardadas</summary>
-          <input id="archiveTitle" type="text" maxlength="80" placeholder="Nombre de la conversación" aria-label="Nombre de la conversación">
-          <button id="archiveSave">Guardar conversación actual</button>
+        <details open><summary data-i18n="已保存的对话">已保存的对话</summary>
+          <input id="archiveTitle" type="text" maxlength="80" data-i18n-ph="对话名称" placeholder="对话名称" data-workspace-aria="对话名称" aria-label="对话名称">
+          <button id="archiveSave" data-i18n="保存当前对话">保存当前对话</button>
           <p id="archiveStatus" aria-live="polite"></p>
           <div class="history-results" id="archiveList"></div>
           <article id="archiveReader"></article>
