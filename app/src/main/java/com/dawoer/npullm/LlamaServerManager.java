@@ -510,21 +510,22 @@ final class LlamaServerManager {
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
                         newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
                         liteRtCpu, threads, mtpRequested);
+                if (composite && !liteRtCpu)
+                    logLine("[LiteRT GPU] SoC=" + android.os.Build.SOC_MODEL + " · " + server.gpuPipeline()
+                            + " · FP32 · cache=off");
                 try {
                     server.open();
-                } catch (LiteRtServer.DecodeCheckFailed failedGpu) {
-                    if (liteRtCpu) throw failedGpu;
-                    logLine("[LiteRT GPU] " + failedGpu.getMessage());
-                    label = "LiteRT CPU";
-                    pushState(ST_STARTING, UiLanguage.text("GPU 生成检查失败，正在验证 CPU…",
-                            "La GPU falló la prueba de generación. Verificando CPU…"));
-                    server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
-                            newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
-                            true, threads, mtpRequested);
-                    server.open();
-                    lastProfile = "litert-cpu";
+                } catch (Exception gpuError) {
+                    if (composite && !liteRtCpu) {
+                        logLine("[LiteRT GPU] " + gpuError);
+                        if (!ModelFileHelper.matchesPublishedQwen(file))
+                            throw new java.io.IOException(UiLanguage.text("模型 SHA-256 不匹配",
+                                    "El SHA-256 del modelo difiere del archivo publicado."), gpuError);
+                        logLine("[LiteRT GPU] SHA-256 OK");
+                    }
+                    throw gpuError;
                 }
-                if (composite) logLine("[" + label + "] 17 × 23 = 391 · OK");
+                if (composite) logLine("[" + label + "] decode check OK");
                 liteRt = server;
                 pushState(ST_RUNNING, label);
             } catch (Exception | LinkageError e) {

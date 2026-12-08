@@ -20,6 +20,9 @@ internal class LiteRtServer(
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
     private val qwenComposite = ModelFileHelper.isQwenComposite(File(modelPath))
+    private val useAdrenoIr = qwenComposite && !useCpu &&
+        (android.os.Build.SOC_MODEL.startsWith("SM8550", ignoreCase = true) ||
+            android.os.Build.MODEL.startsWith("SM-S918", ignoreCase = true))
     private val gate = Semaphore(1)
     private val engineConfig = EngineConfig(modelPath = modelPath,
         backend = if (useCpu) Backend.CPU(threadCount = threads.takeIf { it > 0 }) else Backend.GPU(),
@@ -34,8 +37,14 @@ internal class LiteRtServer(
     fun open() {
         try {
             ExperimentalFlags.enableBenchmark = true
-            engine = Engine(engineConfig)
-            engine.initialize()
+            val previousIr = ExperimentalFlags.gpuUseIrModel
+            try {
+                if (useAdrenoIr) ExperimentalFlags.gpuUseIrModel = true
+                engine = Engine(engineConfig)
+                engine.initialize()
+            } finally {
+                ExperimentalFlags.gpuUseIrModel = previousIr
+            }
             if (qwenComposite) verifyDecode()
             start(SOCKET_READ_TIMEOUT, false)
         } catch (e: Throwable) {
@@ -44,23 +53,32 @@ internal class LiteRtServer(
         }
     }
 
+    fun gpuPipeline(): String = if (useAdrenoIr) "IrModel" else "default"
+
     /** Test final-answer decoding on this device before publishing the endpoint. */
     private fun verifyDecode() {
-        val config = ConversationConfig(maxOutputToken = 48, thinkingConfig = ThinkingConfig(false),
+        checkReply("What is 17 times 23? Answer only with the number.", "391", false)
+        if (useAdrenoIr)
+            checkReply("Responde solo con la palabra azul.", "azul", true)
+    }
+
+    private fun checkReply(prompt: String, expected: String, thinking: Boolean) {
+        val config = ConversationConfig(maxOutputToken = if (thinking) 96 else 48,
+            thinkingConfig = ThinkingConfig(thinking, if (thinking) 48 else -1),
             samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0))
         engine.createConversation(config).use { conversation ->
             val reply = StringBuilder()
             runBlocking {
-                conversation.sendMessageAsync("What is 17 times 23? Answer only with the number.")
-                    .collect { reply.append(it.toString()) }
+                conversation.sendMessageAsync(prompt).collect { reply.append(it.toString()) }
             }
-            if (!Regex("""(?<![0-9])391(?![0-9])""").containsMatchIn(reply) || reply.length > 100)
-                throw DecodeCheckFailed()
+            val normalized = reply.trim().trim(' ', '.', '!', '"', '*', '`').toString()
+            if (!normalized.equals(expected, ignoreCase = true)) {
+                val sample = normalized.take(80).replace(Regex("""\s+"""), " ")
+                throw IllegalStateException(UiLanguage.text("生成检查失败", "Falló la prueba de generación") +
+                    " (expected=$expected, output=[$sample])")
+            }
         }
     }
-
-    class DecodeCheckFailed : IllegalStateException(UiLanguage.text(
-        "模型未通过生成检查（17 × 23）", "El modelo falló la prueba de generación (17 × 23)."))
 
     fun shutdown() {
         closing = true

@@ -17,6 +17,23 @@ final class ModelFileHelper {
         return "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm".equalsIgnoreCase(file.getName());
     }
 
+    static boolean matchesPublishedQwen(java.io.File file) throws java.io.IOException {
+        final java.security.MessageDigest digest;
+        try {
+            digest = java.security.MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        try (java.io.InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[1024 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        }
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", value & 255));
+        return hex.toString().equals("50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef");
+    }
+
     private ModelFileHelper() {}
 
     private static final Pattern OK_QUANT =
