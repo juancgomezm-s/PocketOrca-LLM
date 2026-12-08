@@ -11,6 +11,12 @@ import java.util.regex.Pattern;
  * under /storage/emulated/0 (llama-npu.apk verified core).
  */
 final class ModelFileHelper {
+    // Published text-only GPU composite export; its KV cache is fixed at export.
+    static final int QWEN_COMPOSITE_CONTEXT = 4096;
+    static boolean isQwenComposite(java.io.File file) {
+        return "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm".equalsIgnoreCase(file.getName());
+    }
+
     private ModelFileHelper() {}
 
     private static final Pattern OK_QUANT =

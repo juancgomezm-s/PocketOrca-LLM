@@ -103,8 +103,12 @@ final class ServerChatStreamer {
                         if (es.length() > 400) es = es.substring(0, 400);
                     }
                 } catch (Throwable ignored) {}
-                es = es.replace("\\", "\\\\").replace("\"", "\\\"");
-                done(status, "{\"error\":\"HTTP " + status + (es.isEmpty() ? "" : " · " + es) + "\"}");
+                try {
+                    org.json.JSONObject bodyError = new org.json.JSONObject(es);
+                    org.json.JSONObject nested = bodyError.optJSONObject("error");
+                    es = nested == null ? bodyError.optString("error", es) : nested.optString("message", es);
+                } catch (org.json.JSONException ignored) { }
+                done(status, new org.json.JSONObject().put("error", es).toString());
                 return;
             }
             BufferedReader r = new BufferedReader(

@@ -445,6 +445,10 @@ public class MainActivity extends Activity {
             j.put("path", f.getPath());
             j.put("name", f.getName());
             j.put("sizeBytes", f.length());
+            if (ModelFileHelper.isQwenComposite(f)) {
+                j.put("maxContext", ModelFileHelper.QWEN_COMPOSITE_CONTEXT);
+                j.put("supportsMtp", false);
+            }
             long mt = f.lastModified();
             SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
             j.put("mtime", mt > 0 ? df.format(new Date(mt)) : "");
@@ -527,7 +531,7 @@ public class MainActivity extends Activity {
             if (names.length() == 0) {
                 out.put("why", all == null || all.length() == 0
                         ? "MCP 工具列表为空（服务没开或权限全关）"
-                        : "6 个精选工具一个都没到（跳过 " + skipped.length() + "，缺失 " + missing.length() + "）");
+                        : UiLanguage.text("6 个精选工具一个都没到（跳过 " + skipped.length() + "，缺失 " + missing.length() + "）", "Ninguna herramienta compatible. Omitidas: " + skipped.length() + ", ausentes: " + missing.length()));
             }
         } catch (Throwable e) {
             try {

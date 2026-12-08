@@ -5,6 +5,7 @@ import fi.iki.elonen.NanoHTTPD
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.io.File
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
@@ -21,7 +22,8 @@ internal class LiteRtServer(
     private val gate = Semaphore(1)
     private val engineConfig = EngineConfig(modelPath = modelPath,
         backend = if (useCpu) Backend.CPU(threadCount = threads.takeIf { it > 0 }) else Backend.GPU(),
-        speculativeDecodingConfig = if (mtpRequested) SpeculativeDecodingConfig(SpeculativeDecodingMode.ON) else null,
+        speculativeDecodingConfig = SpeculativeDecodingConfig(
+            if (mtpRequested) SpeculativeDecodingMode.ON else SpeculativeDecodingMode.OFF),
         maxNumTokens = context.takeIf { it > 0 }, cacheDir = cacheDir)
     private lateinit var engine: Engine
     @Volatile private var closing = false
@@ -65,7 +67,8 @@ internal class LiteRtServer(
             .put("data", JSONArray().put(JSONObject().put("id", model).put("object","model"))))
         if (session.uri != "/v1/chat/completions" || session.method != Method.POST)
             return error(Response.Status.NOT_FOUND, "Unknown endpoint")
-        if (!gate.tryAcquire()) return error(Response.Status.SERVICE_UNAVAILABLE, "Engine busy")
+        if (!gate.tryAcquire(2, java.util.concurrent.TimeUnit.SECONDS))
+            return error(Response.Status.SERVICE_UNAVAILABLE, UiLanguage.text("引擎正在处理另一个请求", "El motor está atendiendo otra solicitud."))
         var streamOwnsGate = false
         try {
             if (closing) return error(Response.Status.SERVICE_UNAVAILABLE, "Engine stopping")
@@ -94,9 +97,17 @@ internal class LiteRtServer(
                 }
             }
             require(prompt.isNotBlank()) { "Missing prompt" }
+            val requestedOutput = body.optInt("max_tokens", -1).takeIf { it > 0 }
+            val outputLimit = requestedOutput?.let { minOf(it, engineConfig.maxNumTokens ?: it) }
+            val thinking = body.optJSONObject("chat_template_kwargs")?.let {
+                val enabled = it.optBoolean("enable_thinking")
+                if (enabled && outputLimit != null && outputLimit > 1)
+                    ThinkingConfig(true, minOf(512, outputLimit / 2))
+                else ThinkingConfig(enabled && outputLimit != 1)
+            }
             val config = ConversationConfig(initialMessages = history,
-                maxOutputToken = body.optInt("max_tokens", -1).takeIf { it > 0 },
-                thinkingConfig = body.optJSONObject("chat_template_kwargs")?.let { ThinkingConfig(it.optBoolean("enable_thinking")) },
+                maxOutputToken = outputLimit,
+                thinkingConfig = thinking,
                 systemInstruction = system.takeIf { it.isNotEmpty() }?.let { Contents.of(it.joinToString("\n")) },
                 samplerConfig = SamplerConfig(topK = body.optInt("top_k", 40), topP = body.optDouble("top_p", 0.95),
                     temperature = body.optDouble("temperature", 0.7), seed = body.optInt("seed", 0)))
@@ -112,21 +123,22 @@ internal class LiteRtServer(
             val output = PipedOutputStream(pipe)
             thread(name = "litert-stream") {
                 try {
-                    output.bufferedWriter().use { writer ->
-                        fun event(data: String) { writer.write("data: " + data + "\n\n"); writer.flush() }
-                        try {
-                            runBlocking { convo.sendMessageAsync(prompt).collect { msg ->
-                                event(result("delta", msg, null).toString())
-                            } }
-                            event(withStats(result("delta", null, "stop"), convo).toString())
-                        } catch (e: Exception) {
-                            event(JSONObject().put("error", JSONObject().put("message", e.message)).toString())
-                        }
-                        event("[DONE]")
+                    val writer = output.bufferedWriter(Charsets.UTF_8)
+                    fun event(data: String) { writer.write("data: " + data + "\n\n"); writer.flush() }
+                    val terminal = try {
+                        runBlocking { convo.sendMessageAsync(prompt).collect { msg ->
+                            event(result("delta", msg, null).toString())
+                        } }
+                        withStats(result("delta", null, "stop"), convo)
+                    } catch (e: Exception) {
+                        runCatching { convo.cancelProcess() }
+                        JSONObject().put("error", JSONObject().put("message", e.message ?: "Inference failed"))
+                    } finally {
+                        try { convo.close() } catch (e: Exception) { android.util.Log.w("LiteRtServer", "Closing conversation", e) } finally { active = null; gate.release() }
                     }
-                } finally {
-                    try { active = null; convo.close() } finally { gate.release() }
-                }
+                    // A client may submit the next turn immediately upon receiving the terminal event.
+                    event(terminal.toString()); event("[DONE]")
+                } catch (_: IOException) { /* disconnected */ } finally { output.close() }
             }
             streamOwnsGate = true
             return newChunkedResponse(Response.Status.OK, "text/event-stream", pipe)
@@ -136,7 +148,7 @@ internal class LiteRtServer(
     }
 
     private fun withStats(response: JSONObject, convo: Conversation): JSONObject {
-        val stats = convo.getBenchmarkInfo()
+        val stats = runCatching { convo.getBenchmarkInfo() }.getOrNull() ?: return response
         response.put("usage", JSONObject().put("prompt_tokens", stats.lastPrefillTokenCount)
             .put("completion_tokens", stats.lastDecodeTokenCount)
             .put("total_tokens", stats.lastPrefillTokenCount + stats.lastDecodeTokenCount))

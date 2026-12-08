@@ -681,6 +681,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
           <button data-profile="litert-cpu">CPU</button>
           <button data-profile="cpu">CPU</button>
         </div>
+        <div id="modelLimits" hidden></div>
         <div class="prow" id="mtpOption"><span data-i18n="MTP 推测解码">MTP 推测解码</span><label class="switch"><input type="checkbox" id="enableMtp"><span class="knob"></span></label></div>
         <div class="phint">Se aplica al iniciar el motor. Requiere un modelo compatible.</div>
         <div id="moeEngine" style="display:none">
@@ -938,7 +939,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
           <textarea id="chatInput" rows="1" data-i18n-ph="说点什么…（Enter 发送）" style="flex:1; min-height:40px; max-height:168px;"></textarea>
           <button id="btnChatSend" data-i18n="发送" style="flex:none; min-width:72px; height:40px; border:none; border-radius:10px; background:var(--primary); color:#fff; font-size:14px; font-weight:600;">发送</button>
         </div>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <div id="chatActions">
           <button id="btnChatAttach" title="附件 / 会话" style="flex:none; width:40px; height:40px; border:none; border-radius:10px; background:var(--surface2); color:var(--dim); font-size:16px; display:none;">📎</button>
           <button id="btnWs" title="联网搜索" data-i18n-t="联网搜索" onclick="wsToggle()" style="flex:none; width:40px; height:40px; border:none; border-radius:10px; background:var(--surface2); color:var(--dim); display:flex; align-items:center; justify-content:center;"><svg class="ic" viewBox="0 0 24 24" style="width:18px; height:18px;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           <button id="btnNewChat" title="新对话（历史保留，不进新上下文）" onclick="window.chatSegNew&&window.chatSegNew()" style="flex:none; width:40px; height:40px; border:none; border-radius:10px; background:var(--surface2); color:var(--dim); font-size:17px;">➕</button>
@@ -1012,7 +1013,7 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
       <div class="card">
         <div class="card-title" data-i18n-t="关于"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>关于</div>
         <div class="w-row"><span data-i18n="版本">版本</span><b id="aboutVer">…</b></div>
-        <div class="w-row"><span data-i18n="引擎">引擎</span><b>llama.cpp (MIT)</b></div>
+        <div class="w-row"><span data-i18n="引擎">引擎</span><b>llama.cpp (MIT)<br>Google LiteRT-LM 0.20.1 (Apache 2.0)</b></div>
       </div>
 
     </div>

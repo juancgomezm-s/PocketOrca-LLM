@@ -496,9 +496,16 @@ final class LlamaServerManager {
             String label = liteRtCpu ? "LiteRT CPU" : "LiteRT GPU";
             pushState(ST_STARTING, label + "…");
             try {
+                File file = new File(modelPath);
+                boolean composite = ModelFileHelper.isQwenComposite(file);
+                if (composite && file.length() != 2698231808L)
+                    throw new IllegalArgumentException(UiLanguage.text("模型文件大小不符", "El tamaño del archivo no coincide con la publicación") + " (" + file.length() + " / 2698231808 bytes)");
+                int tokens = composite ? Math.min(ctxSize > 0 ? ctxSize : ModelFileHelper.QWEN_COMPOSITE_CONTEXT,
+                        ModelFileHelper.QWEN_COMPOSITE_CONTEXT) : ctxSize;
+                logLine("[" + label + "] " + file.getName() + " · ctx=" + tokens + " · MTP=" + (mtpRequested && !composite));
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
-                        newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), ctxSize, lastApiKey,
-                        liteRtCpu, threads, mtpRequested);
+                        newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
+                        liteRtCpu, threads, mtpRequested && !composite);
                 server.open();
                 liteRt = server;
                 pushState(ST_RUNNING, label);

@@ -87,7 +87,7 @@
             ["Tiempo total (ms)",stats.total_ms]
         ];
         for (const [label,value] of values) if (Number.isFinite(value)) summary.append(node("p",label + " · " + value));
-        summary.append(node("p",el("chatStats").textContent));
+        if (summary.children.length === 1) summary.append(node("p",el("chatStats").textContent));
         current.bubble.append(summary);
     };
     const plainBubble = chatAddBubble;
@@ -145,7 +145,7 @@
     const startSelected = doStart;
     doStart = options => {
         const supported = ["htp","ocl","cpu","adreno-b13041","litert","litert-cpu"].includes(options.profileId);
-        startSelected({...options, profileId: supported && mtp.checked ? options.profileId + "+mtp" : options.profileId});
+        startSelected({...options, ctx: model && model.maxContext ? Math.min(options.ctx, model.maxContext) : options.ctx, profileId: supported && mtp.checked ? options.profileId + "+mtp" : options.profileId});
     };
     el("historyQuery").oninput = findMessages;
 })();

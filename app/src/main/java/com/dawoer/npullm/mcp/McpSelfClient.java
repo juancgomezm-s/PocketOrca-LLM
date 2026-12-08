@@ -1,5 +1,6 @@
 package com.dawoer.npullm.mcp;
 
+import com.dawoer.npullm.UiLanguage;
 import android.content.Context;
 
 import org.json.JSONArray;
@@ -94,7 +95,7 @@ public final class McpSelfClient {
             long ms = System.currentTimeMillis() - t0;
 
             if (code == 401 || code == 403) {
-                return fail(true, code, "鉴权失败（" + code + "）：Key 不匹配，请到上一张卡重置 Key");
+                return fail(true, code, UiLanguage.text("鉴权失败（" + code + "）：Key 不匹配，请到上一张卡重置 Key", "Error de autenticación (" + code + "). Restablece la clave MCP."));
             }
             if (code < 200 || code >= 300) {
                 return fail(true, code, "HTTP " + code + "：" + clip(resp, 300));
@@ -119,7 +120,7 @@ public final class McpSelfClient {
             JSONObject result = r.optJSONObject("result");
             if (result == null) {
                 out.put("ok", false);
-                out.put("error", "响应里没有 result");
+                out.put("error", UiLanguage.text("响应里没有 result", "La respuesta no contiene el campo result"));
                 return out.toString();
             }
             if ("tools/list".equals(method)) {
@@ -135,9 +136,9 @@ public final class McpSelfClient {
         } catch (java.net.ConnectException e) {
             return fail(false, 0, "MCP 服务未运行：先在「MCP 服务」卡打开开关");
         } catch (java.net.SocketTimeoutException e) {
-            return fail(true, 0, "请求超时（" + READ_MS + "ms）：工具可能卡住，检查日志");
+            return fail(true, 0, UiLanguage.text("请求超时（" + READ_MS + "ms）：工具可能卡住，检查日志", "La solicitud MCP superó el tiempo de espera (" + READ_MS + " ms). Revisa el registro."));
         } catch (Throwable t) {
-            return fail(false, 0, "连接失败：" + t.getClass().getSimpleName()
+            return fail(false, 0, UiLanguage.text("连接失败：", "Falló la conexión: ") + t.getClass().getSimpleName()
                     + (t.getMessage() == null ? "" : " · " + clip(t.getMessage(), 120)));
         } finally {
             try { if (c != null) c.disconnect(); } catch (Throwable ignored) { }

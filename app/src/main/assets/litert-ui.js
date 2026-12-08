@@ -29,6 +29,18 @@
         window._moeIsMoe = false;
         window._moeProbePath = null;
         window._moeImported = false;
+        const limit = model && model.maxContext;
+        const mtp = document.getElementById("enableMtp");
+        mtp.disabled = !!model && model.supportsMtp === false;
+        mtp.checked = !mtp.disabled && localStorage.getItem("pocketorca.mtp") === "on";
+        const hint = document.getElementById("modelLimits");
+        hint.hidden = !limit;
+        if (limit) hint.textContent = "Qwen3.5 · " + limit + " tokens · MTP ✕";
+        for (const button of document.querySelectorAll("#ctxSeg button")) {
+            const size = Number(button.dataset.ctx);
+            button.disabled = !!limit && size > limit;
+            button.classList.toggle("active", size === (limit ? Math.min(ctxSize, limit) : ctxSize));
+        }
         renderCard();
         if (model && !toggle.checked) moeProbe();
         else renderMoeEngine();

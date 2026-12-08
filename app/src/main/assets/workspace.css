@@ -25,3 +25,10 @@
 .answer-metrics{margin-top:8px}
 .reasoning-stream{margin:0 0 10px;border-left:2px solid var(--primary-hi);padding-left:10px;color:var(--dim)}
 .reasoning-stream div{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+
+#chatInputRow,#chatInput{min-width:0}
+#chatActions{display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(2px,1vw,8px);max-width:100%;overflow-x:auto}
+#chatActions button{white-space:nowrap}
+@media(max-width:420px){#chatActions button[style*="width:40px"]{width:clamp(32px,9vw,38px)!important}}
+#modelLimits{font-size:.85em;color:var(--dim)}
+#ctxSeg button:disabled{opacity:.42}
