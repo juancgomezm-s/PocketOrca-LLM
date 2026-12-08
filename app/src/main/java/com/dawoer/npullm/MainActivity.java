@@ -355,6 +355,15 @@ public class MainActivity extends Activity {
 
     /* ---------- model directory browser (llama-npu.apk verified core) ---------- */
 
+    private boolean liteRtSelected() {
+        String legacy = prefs.getString("model", "");
+        return prefs.getBoolean("liteRtSelected", legacy.toLowerCase(Locale.ROOT).endsWith(".litertlm"));
+    }
+
+    private String modelKey(boolean lite) {
+        return lite ? "model.litert" : "model.gguf";
+    }
+
     void openBrowser() {
         openModelDirectory(false);
     }
@@ -365,11 +374,12 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("typeof LANG === 'string' ? LANG : ''", result -> {
             String lang = result == null ? "" : result.replace("\"", "");
             showModelDirectory(saved.isDirectory() ? saved : Environment.getExternalStorageDirectory(),
-                    importing, lang);
+                    importing, lang, !importing && liteRtSelected());
         });
     }
 
-    private void showModelDirectory(File dir, boolean importing, String lang) {
+    private void showModelDirectory(File dir, boolean importing, String lang, boolean lite) {
+        String extension = lite ? ".litertlm" : ".gguf";
         File root = Environment.getExternalStorageDirectory();
         File[] entries = dir.listFiles();
         boolean es = "es".equals(lang);
@@ -389,8 +399,7 @@ public class MainActivity extends Activity {
             prefs.edit().putString("dir", dir.getAbsolutePath()).apply();
             for (File entry : entries) {
                 if (entry.isDirectory()) dirs.add(entry);
-                else if (entry.isFile() && (entry.getName().toLowerCase(Locale.ROOT).endsWith(".gguf")
-                        || (!importing && entry.getName().toLowerCase(Locale.ROOT).endsWith(".litertlm"))))
+                else if (entry.isFile() && entry.getName().toLowerCase(Locale.ROOT).endsWith(extension))
                     models.add(entry);
             }
         }
@@ -403,8 +412,8 @@ public class MainActivity extends Activity {
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         String status = "";
         if (entries == null) status = es ? "Sin acceso de lectura" : en ? "Cannot read folder" : tw ? "無法讀取目錄" : "无法读取目录";
-        else if (dirs.isEmpty() && models.isEmpty()) status = es ? "Sin carpetas ni modelos compatibles" : en ? "No folders or compatible models" : tw ? "沒有資料夾或 GGUF 模型" : "没有文件夹或 GGUF 模型";
-        path.setText(dir.getAbsolutePath() + (status.isEmpty() ? "" : "\n" + status));
+        else if (dirs.isEmpty() && models.isEmpty()) status = es ? "Sin carpetas ni modelos compatibles" : en ? "No folders or compatible models" : tw ? "沒有資料夾或相容模型" : "没有文件夹或兼容模型";
+        path.setText(dir.getAbsolutePath() + "  (*" + extension + ")" + (status.isEmpty() ? "" : "\n" + status));
         path.setPadding(pad, pad, pad, pad);
         path.setTextIsSelectable(true);
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
@@ -412,18 +421,20 @@ public class MainActivity extends Activity {
                 .setItems(items.toArray(new String[0]), (dlg, index) -> {
                     File selected = files.get(index);
                     if (index < files.size() - models.size()) {
-                        showModelDirectory(selected, importing, lang);
+                        showModelDirectory(selected, importing, lang, lite);
                     } else if (importing) {
                         String err = BmoeModelManager.get(getApplicationContext()).startImport(selected.getPath());
                         if (err != null) evalJs("window.onBmoeDlStatus && window.onBmoeDlStatus("
                                 + jq("{\"phase\":\"error\",\"error\":" + JSONObject.quote(err) + "}") + ")");
                     } else {
-                        prefs.edit().putString("model", selected.getPath()).apply();
+                        if (lite != liteRtSelected()) return;
+                        prefs.edit().putString("model", selected.getPath())
+                                .putString(modelKey(lite), selected.getPath()).apply();
                         evalJs("window.onModelPicked && window.onModelPicked(" + fileJson(selected) + ")");
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null);
-        if (!dir.equals(root)) dialog.setNeutralButton(home, (dlg, which) -> showModelDirectory(root, importing, lang));
+        if (!dir.equals(root)) dialog.setNeutralButton(home, (dlg, which) -> showModelDirectory(root, importing, lang, lite));
         dialog.show();
     }
 
@@ -1679,7 +1690,25 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean hasLiteRt() { return true; }
+        public boolean liteRtSelected() {
+            MainActivity a = act.get();
+            return a != null && a.liteRtSelected();
+        }
+
+        @JavascriptInterface
+        public String selectModelEngine(boolean lite) {
+            MainActivity a = act.get();
+            if (a == null) return "";
+            boolean previous = a.liteRtSelected();
+            if (previous != lite) {
+                String current = a.prefs.getString("model", "");
+                String restored = a.prefs.getString(a.modelKey(lite), "");
+                a.prefs.edit().putString(a.modelKey(previous), current)
+                        .putBoolean("liteRtSelected", lite)
+                        .putString("model", restored).apply();
+            }
+            return lastModelJson();
+        }
 
         @JavascriptInterface
         public void pickModel() {

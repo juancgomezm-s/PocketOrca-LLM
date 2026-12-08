@@ -23,7 +23,7 @@ Free forever · No ads · No in-app purchases
 
 ## LiteRT-LM
 
-Choose a local `.litertlm` model in the service's model picker, select LiteRT GPU or LiteRT CPU and start the service. The text backend supports streaming chat, system and conversation history, the configured port and bearer key. Turn off chat tool mode when using LiteRT. Selecting a GGUF restores the previous GGUF engine.
+In Services, switch the engine to LiteRT, select GPU or CPU, then choose a local `.litertlm` model and start the service. The text backend supports streaming chat, system and conversation history, the configured port and bearer key. Turn off chat tool mode when using LiteRT. Switch back to llama.cpp to browse GGUF files. Each engine remembers its last model and accelerator.
 
 ## What is it
 
@@ -74,7 +74,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Its app
 
 For GGUF on Snapdragon, select **GPU** for the existing JNI profile and **Adreno b13041** to select the b13041 OpenCL device explicitly. Both use the in-process server so Android can expose the vendor driver. Keep model and generation settings identical and check the log for GPUOpenCL and offloaded layers.
 
-Choose **LiteRT CPU** or **LiteRT GPU** and select a local **.litertlm** model for text chat or the CLI. Both profiles use LiteRT-LM 0.20.1. The CPU profile uses the selected thread count. The Android Kotlin API exposes a single GPU backend without a Vulkan selector. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
+Switch to **LiteRT**, choose **CPU** or **GPU**, and select a local **.litertlm** model for text chat or the CLI. Both profiles use LiteRT-LM 0.20.1. The CPU profile uses the selected thread count. The Android Kotlin API exposes a single GPU backend without a Vulkan selector. Choose an existing llama.cpp profile for **.gguf** files. Stop the active service before switching engines.
 
 ## Performance
 

@@ -525,6 +525,11 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
 #params.litert-params #rowSleepIdle, #params.litert-params #rowKvSel,
 #params.litert-params #rowUbatch, #params.litert-params .llama-param,
 #params.litert-gpu .cpu-threads { display: none !important; }
+.runtime-choice { display:flex; align-items:center; justify-content:center; gap:12px; margin:6px 0 14px; }
+.runtime-choice [data-runtime] { color:var(--dim); }
+.runtime-choice .selected { color:var(--text); font-weight:600; }
+.runtime-choice input:focus-visible + .knob { outline:2px solid var(--primary); }
+#acceleratorLabel { margin-bottom:6px; }
 </style>
 <link rel="stylesheet" href="workspace.css">
 </head>
@@ -660,6 +665,43 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
         </div>
       </div>
 
+      <div class="card">
+        <div class="card-title"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg><span data-i18n="引擎">引擎</span></div>
+        <div class="runtime-choice" id="runtimeChoice">
+          <span data-runtime="llama">llama.cpp</span>
+          <label class="switch"><input id="runtimeSwitch" type="checkbox" role="switch" aria-label="LiteRT"><span class="knob"></span></label>
+          <span data-runtime="lite">LiteRT</span>
+        </div>
+        <div class="plabel" id="acceleratorLabel" data-i18n="加速器">加速器</div>
+        <div class="seg" id="engineSeg" role="group" aria-labelledby="acceleratorLabel">
+          <button data-profile="htp" class="active">NPU</button>
+          <button data-profile="ocl">GPU</button>
+          <button data-profile="adreno-b13041">Adreno b13041</button>
+          <button data-profile="litert">GPU</button>
+          <button data-profile="litert-cpu">CPU</button>
+          <button data-profile="cpu">CPU</button>
+        </div>
+        <div class="prow" id="mtpOption"><span data-i18n="MTP 推测解码">MTP 推测解码</span><label class="switch"><input type="checkbox" id="enableMtp"><span class="knob"></span></label></div>
+        <div class="phint">Se aplica al iniciar el motor. Requiere un modelo compatible.</div>
+        <div id="moeEngine" style="display:none">
+          <div class="seg" id="moeSeg">
+            <button data-profile="moe" class="active" style="pointer-events:none">MOE</button>
+          </div>
+          <div class="prow" id="rowMoeDirect" style="margin-top:8px">
+            <div class="plabel"><div><span data-i18n="导入O_Direct">导入O_Direct</span><div class="phint" id="moeGate" style="display:none"></div></div></div>
+            <label class="switch"><input type="checkbox" id="moeDirect"><span class="knob"></span></label>
+          </div>
+          <button id="btnMoeImport" style="display:none; margin-top:6px" onclick="moeImportSel()">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span data-i18n="导入Moe模型">导入Moe模型</span>
+          </button>
+          <div id="moeImportStat" class="dim-line" style="display:none; margin-top:6px"></div>
+          <div id="moeImportBar" style="display:none; height:6px; border-radius:3px; background:var(--surface2); border:1px solid var(--border); overflow:hidden; margin-top:6px"><div id="moeImportFill" style="height:100%; width:0%; background:var(--primary-hi); transition:width .3s"></div></div>
+          <div id="moeImportName" style="display:none"></div>
+        </div>
+      </div>
+
+
+
       <div class="card" id="modelCard">
         <div class="card-title"><svg class="ic" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span data-i18n="模型">模型</span></div>
         <div class="empty" id="mcEmpty" data-i18n="未选择模型">未选择模型</div>
@@ -687,37 +729,6 @@ body.light #header h1, body.light .w-card b { color: #10151f; }
           <button id="btnBmoeRefresh" style="flex:none; min-width:64px" onclick="bmoeRefresh()" data-es="刷新">刷新</button>
         </div>
       </div>
-
-      <div class="card">
-        <div class="card-title"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg><span data-i18n="引擎">引擎</span></div>
-        <div class="seg" id="engineSeg">
-          <button data-profile="htp" class="active">NPU</button>
-          <button data-profile="ocl">GPU</button>
-          <button data-profile="adreno-b13041">Adreno b13041</button>
-          <button data-profile="litert">LiteRT GPU</button>
-          <button data-profile="litert-cpu">LiteRT CPU</button>
-          <button data-profile="cpu">CPU</button>
-        </div>
-        <div class="prow" id="mtpOption"><span data-i18n="MTP 推测解码">MTP 推测解码</span><label class="switch"><input type="checkbox" id="enableMtp"><span class="knob"></span></label></div>
-        <div class="phint">Se aplica al iniciar el motor. Requiere un modelo compatible.</div>
-        <div id="moeEngine" style="display:none">
-          <div class="seg" id="moeSeg">
-            <button data-profile="moe" class="active" style="pointer-events:none">MOE</button>
-          </div>
-          <div class="prow" id="rowMoeDirect" style="margin-top:8px">
-            <div class="plabel"><div><span data-i18n="导入O_Direct">导入O_Direct</span><div class="phint" id="moeGate" style="display:none"></div></div></div>
-            <label class="switch"><input type="checkbox" id="moeDirect"><span class="knob"></span></label>
-          </div>
-          <button id="btnMoeImport" style="display:none; margin-top:6px" onclick="moeImportSel()">
-            <svg class="ic" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span data-i18n="导入Moe模型">导入Moe模型</span>
-          </button>
-          <div id="moeImportStat" class="dim-line" style="display:none; margin-top:6px"></div>
-          <div id="moeImportBar" style="display:none; height:6px; border-radius:3px; background:var(--surface2); border:1px solid var(--border); overflow:hidden; margin-top:6px"><div id="moeImportFill" style="height:100%; width:0%; background:var(--primary-hi); transition:width .3s"></div></div>
-          <div id="moeImportName" style="display:none"></div>
-        </div>
-      </div>
-
-
 
       <div class="card" id="paramsCard">
         <div class="card-title" id="paramsHead" onclick="toggleParams()"><svg class="ic" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span data-i18n="参数">参数</span><span class="chev" id="paramsChev">▸</span></div>

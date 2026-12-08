@@ -23,7 +23,7 @@ Hexagon NPU · Adreno GPU · CPU 三引擎 + MTP 投机解码 + MoE 专家流式
 
 ## LiteRT-LM
 
-在「服务 → 模型」中选择本机的 `.litertlm` 文件，再选择 **LiteRT GPU** 或 **LiteRT CPU**，点击「启动服务」。切回 GGUF 时会恢复上次使用的 GGUF 引擎。上下文长度、端口和访问密钥沿用服务设置，CPU 模式还可调整线程数。此版本支持文本对话、流式输出以及本地 OpenAI 兼容接口。使用 LiteRT 时，请关闭 Chat 的工具模式。
+在服务页切换到 **LiteRT**，选择 **GPU** 或 **CPU**，然后选取本机的 `.litertlm` 文件并启动服务。切换到 **llama.cpp** 后只能选择 GGUF 文件。两个引擎分别记住上次选择的模型和加速器。上下文长度、端口和访问密钥沿用服务设置，CPU 模式还可调整线程数。此版本支持文本对话、流式输出以及本地 OpenAI 兼容接口。使用 LiteRT 时，请关闭 Chat 的工具模式。
 
 开发环境使用 JDK 21、Android SDK 36 和 Gradle 8.11.1。运行 `gradle :app:assembleDebug` 生成 ARM64 测试包（Android 13 及以上）。该构建从 v1.5.3 正式版提取原有原生库，并校验下载文件的 SHA-256。测试包使用独立包名 `com.dawoer.npullm.dual`，可与正式版并存。
 
