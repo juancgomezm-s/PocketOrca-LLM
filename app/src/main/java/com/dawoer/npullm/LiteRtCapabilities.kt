@@ -7,8 +7,14 @@ import java.io.File
 
 internal class LiteRtCapabilities(val mtp: Boolean, val npu: Boolean) {
     companion object {
-        private val hexagon = mapOf("SM8550" to 73, "SM8650" to 75, "SM8750" to 79, "SM8850" to 81)
-        private val socPattern = Regex("""(?i)^(SM[0-9]{4})(?:-[A-Z]{2})?$""")
+        private val hexagon = mapOf(
+            "SM8550" to 73, "SM8635" to 73,
+            "SM8650" to 75,
+            "SM8750" to 79,
+            "SM8845" to 81, "SM8845P" to 81, "SM8850" to 81,
+            "SM8950" to 85, "SM8975" to 85
+        )
+        private val socPattern = Regex("""(?i)^(SM[0-9]{4}[A-Z]?)(?:-[A-Z]{2})?$""")
 
         private fun soc(value: String?): String? =
             value?.trim()?.let { socPattern.matchEntire(it)?.groupValues?.get(1)?.uppercase() }
