@@ -463,9 +463,13 @@ final class LlamaServerManager {
                             final String powerMode, final boolean slotsOn,
                             final boolean publicOn, final String apiKey,
                             final String extraArgs) {
-        final boolean mtpRequested = requestedProfile != null && requestedProfile.endsWith("+mtp");
-        final String profileId = mtpRequested ? requestedProfile.substring(0, requestedProfile.length()-4) : requestedProfile;
         if (state == ST_STARTING || state == ST_RUNNING) return;
+        boolean combined = requestedProfile != null && requestedProfile.endsWith("+mtp");
+        String baseProfile = combined ? requestedProfile.substring(0, requestedProfile.length() - 4) : requestedProfile;
+        boolean legacyMtp = "mtp".equals(baseProfile);
+        boolean supportsMtp = (combined || legacyMtp) && ModelMtpSupport.supports(new File(modelPath));
+        final String profileId = legacyMtp && !supportsMtp ? "htp" : baseProfile;
+        final boolean mtpRequested = combined && supportsMtp;
         port = newPort;
         lastProfile = profileId;
         lastModelName = new File(modelPath).getName();
@@ -502,10 +506,10 @@ final class LlamaServerManager {
                     throw new IllegalArgumentException(UiLanguage.text("模型文件大小不符", "El tamaño del archivo no coincide con la publicación") + " (" + file.length() + " / 2698231808 bytes)");
                 int tokens = composite ? Math.min(ctxSize > 0 ? ctxSize : ModelFileHelper.QWEN_COMPOSITE_CONTEXT,
                         ModelFileHelper.QWEN_COMPOSITE_CONTEXT) : ctxSize;
-                logLine("[" + label + "] " + file.getName() + " · ctx=" + tokens + " · MTP=" + (mtpRequested && !composite));
+                logLine("[" + label + "] " + file.getName() + " · ctx=" + tokens + " · MTP=" + mtpRequested);
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
                         newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
-                        liteRtCpu, threads, mtpRequested && !composite);
+                        liteRtCpu, threads, mtpRequested);
                 server.open();
                 liteRt = server;
                 pushState(ST_RUNNING, label);
@@ -566,11 +570,6 @@ final class LlamaServerManager {
                 StringBuilder quantErr = new StringBuilder();
                 GgufProbe.Result pr = GgufProbe.probe(new java.io.File(mpath2), quantErr);
                 if (pr.parsed) {
-                    if (("mtp".equals(profileId) || mtpRequested) && !pr.hasMtp) {
-                        logLine(UiLanguage.text("[预检] MTP 档但模型无 blk.*.nextn 张量（非 MTP 版本）", "[Comprobación] El modelo carece de tensores blk.*.nextn para MTP."));
-                        pushState(ST_ERROR, UiLanguage.text("此模型不是 MTP 版本——请选用文件名带 MTP 的 GGUF，或改用 NPU 档", "Selecciona un GGUF con MTP o usa el perfil NPU."));
-                        return;
-                    }
                     if (npuProfile && (!GgufProbe.npuQuantSupported(pr.ftype)
                             || (pr.ftype <= 0 && quantErr.length() > 0 && !GgufProbe.npuQuantSupported(-1)))) {
                         String qn = pr.ftype > 0 ? ftypeName((int) pr.ftype)

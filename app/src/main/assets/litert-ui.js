@@ -11,7 +11,8 @@
     };
     for (const [lang, values] of Object.entries(labels)) {
         if (I18N[lang]) Object.assign(I18N[lang], {
-            "加速器": values[0], "选择 GGUF": values[1], "选择 LiteRT-LM": values[2]
+            "加速器": values[0], "选择 GGUF": values[1], "选择 LiteRT-LM": values[2],
+            "此模型未确认支持 MTP": {en:"MTP unavailable for this model", es:"MTP no disponible para este modelo", "zh-TW":"此模型未確認支援 MTP"}[lang]
         });
     }
     document.getElementById("acceleratorLabel").textContent = T("加速器");
@@ -31,11 +32,11 @@
         window._moeImported = false;
         const limit = model && model.maxContext;
         const mtp = document.getElementById("enableMtp");
-        mtp.disabled = !!model && model.supportsMtp === false;
+        mtp.disabled = !model || model.supportsMtp !== true;
         mtp.checked = !mtp.disabled && localStorage.getItem("pocketorca.mtp") === "on";
         const hint = document.getElementById("modelLimits");
-        hint.hidden = !limit;
-        if (limit) hint.textContent = "Qwen3.5 · " + limit + " tokens · MTP ✕";
+        hint.hidden = !model || (!limit && !mtp.disabled);
+        hint.textContent = [limit ? limit + " tokens" : "", mtp.disabled ? T("此模型未确认支持 MTP") : ""].filter(Boolean).join(" · ");
         for (const button of document.querySelectorAll("#ctxSeg button")) {
             const size = Number(button.dataset.ctx);
             button.disabled = !!limit && size > limit;

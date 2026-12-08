@@ -430,7 +430,13 @@ public class MainActivity extends Activity {
                         if (lite != liteRtSelected()) return;
                         prefs.edit().putString("model", selected.getPath())
                                 .putString(modelKey(lite), selected.getPath()).apply();
-                        evalJs("window.onModelPicked && window.onModelPicked(" + fileJson(selected) + ")");
+                        new Thread(() -> {
+                            String json = fileJson(selected);
+                            web.post(() -> {
+                                if (lite == liteRtSelected() && selected.getPath().equals(prefs.getString("model", "")))
+                                    web.evaluateJavascript("window.onModelPicked && window.onModelPicked(" + json + ")", null);
+                            });
+                        }, "model-capabilities").start();
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null);
@@ -445,9 +451,9 @@ public class MainActivity extends Activity {
             j.put("path", f.getPath());
             j.put("name", f.getName());
             j.put("sizeBytes", f.length());
+            j.put("supportsMtp", ModelMtpSupport.supports(f));
             if (ModelFileHelper.isQwenComposite(f)) {
                 j.put("maxContext", ModelFileHelper.QWEN_COMPOSITE_CONTEXT);
-                j.put("supportsMtp", false);
             }
             long mt = f.lastModified();
             SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd", Locale.US);

@@ -145,7 +145,7 @@
     const startSelected = doStart;
     doStart = options => {
         const supported = ["htp","ocl","cpu","adreno-b13041","litert","litert-cpu"].includes(options.profileId);
-        startSelected({...options, ctx: model && model.maxContext ? Math.min(options.ctx, model.maxContext) : options.ctx, profileId: supported && mtp.checked ? options.profileId + "+mtp" : options.profileId});
+        startSelected({...options, ctx: model && model.maxContext ? Math.min(options.ctx, model.maxContext) : options.ctx, profileId: supported && !mtp.disabled && mtp.checked ? options.profileId + "+mtp" : options.profileId});
     };
     el("historyQuery").oninput = findMessages;
 })();

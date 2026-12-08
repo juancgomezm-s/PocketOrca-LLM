@@ -1784,7 +1784,7 @@ public final class LlamaLogicTest {
                     java.nio.charset.StandardCharsets.UTF_8);
             eq(lsm.contains("npuProfile = \"htp\".equals(profileId) || \"mtp\".equals(profileId)"), true,
                     "vc113-A3: preflight gates NPU/MTP only");
-            eq(lsm.contains("不是 MTP 版本"), true, "vc113-A3: MTP preflight message");
+            eq(lsm.contains("mtpRequested = combined && supportsMtp"), true, "MTP requires a detected drafter at startup");
             eq(lsm.contains("请换 Q4_0 或 Q4_K_M 量化"), true, "vc113-A3: quant preflight message");
             eq(lsm.contains("case 15: return \"Q4_K_M\";"), true,
                     "vc113-A3: ftype table pinned (llama.h verified 1013)");

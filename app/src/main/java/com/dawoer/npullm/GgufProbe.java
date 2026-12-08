@@ -86,7 +86,7 @@ final class GgufProbe {
     private static Result probeInner(File f, boolean readTensorDir, StringBuilder quantErrRef) {
         InputStream in = null;
         try {
-            in = new FileInputStream(f);
+            in = new java.io.BufferedInputStream(new FileInputStream(f), 64 * 1024);
             byte[] b4 = new byte[4], b8 = new byte[8];
             if (in.read(b4) != 4 || b4[0] != 'G' || b4[1] != 'G' || b4[2] != 'U' || b4[3] != 'F') return FAIL;
             if (in.read(b4) != 4) return FAIL;
