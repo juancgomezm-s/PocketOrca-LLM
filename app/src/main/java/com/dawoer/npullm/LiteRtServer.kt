@@ -19,12 +19,14 @@ internal class LiteRtServer(
     private val apiKey: String?, useCpu: Boolean, threads: Int, mtpRequested: Boolean
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
+    private val qwenComposite = ModelFileHelper.isQwenComposite(File(modelPath))
     private val gate = Semaphore(1)
     private val engineConfig = EngineConfig(modelPath = modelPath,
         backend = if (useCpu) Backend.CPU(threadCount = threads.takeIf { it > 0 }) else Backend.GPU(),
+        activationDataType = if (qwenComposite && !useCpu) ActivationDataType.FLOAT32 else null,
         speculativeDecodingConfig = SpeculativeDecodingConfig(
             if (mtpRequested) SpeculativeDecodingMode.ON else SpeculativeDecodingMode.OFF),
-        maxNumTokens = context.takeIf { it > 0 }, cacheDir = cacheDir)
+        maxNumTokens = context.takeIf { it > 0 }, cacheDir = if (qwenComposite) ":nocache" else cacheDir)
     private lateinit var engine: Engine
     @Volatile private var closing = false
     @Volatile private var active: Conversation? = null
@@ -34,12 +36,31 @@ internal class LiteRtServer(
             ExperimentalFlags.enableBenchmark = true
             engine = Engine(engineConfig)
             engine.initialize()
+            if (qwenComposite) verifyDecode()
             start(SOCKET_READ_TIMEOUT, false)
         } catch (e: Throwable) {
             runCatching { engine.close() }
             throw e
         }
     }
+
+    /** Test final-answer decoding on this device before publishing the endpoint. */
+    private fun verifyDecode() {
+        val config = ConversationConfig(maxOutputToken = 48, thinkingConfig = ThinkingConfig(false),
+            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0))
+        engine.createConversation(config).use { conversation ->
+            val reply = StringBuilder()
+            runBlocking {
+                conversation.sendMessageAsync("What is 17 times 23? Answer only with the number.")
+                    .collect { reply.append(it.toString()) }
+            }
+            if (!Regex("""(?<![0-9])391(?![0-9])""").containsMatchIn(reply) || reply.length > 100)
+                throw DecodeCheckFailed()
+        }
+    }
+
+    class DecodeCheckFailed : IllegalStateException(UiLanguage.text(
+        "模型未通过生成检查（17 × 23）", "El modelo falló la prueba de generación (17 × 23)."))
 
     fun shutdown() {
         closing = true
@@ -111,11 +132,14 @@ internal class LiteRtServer(
                 systemInstruction = system.takeIf { it.isNotEmpty() }?.let { Contents.of(it.joinToString("\n")) },
                 samplerConfig = SamplerConfig(topK = body.optInt("top_k", 40), topP = body.optDouble("top_p", 0.95),
                     temperature = body.optDouble("temperature", 0.7), seed = body.optInt("seed", 0)))
+            val repetitionPenalty = body.optDouble("repeat_penalty", 1.0).takeIf { it > 1.0 }?.let {
+                RepetitionPenaltyConfig(repetitionPenalty = it.toFloat())
+            }
             val convo = engine.createConversation(config)
             active = convo
             if (!body.optBoolean("stream")) {
                 try {
-                    val answer = convo.sendMessage(prompt)
+                    val answer = convo.sendMessage(prompt, repetitionPenaltyConfig = repetitionPenalty)
                     return json(Response.Status.OK, withStats(result("message", answer, "stop"), convo))
                 } finally { active = null; convo.close() }
             }
@@ -126,7 +150,7 @@ internal class LiteRtServer(
                     val writer = output.bufferedWriter(Charsets.UTF_8)
                     fun event(data: String) { writer.write("data: " + data + "\n\n"); writer.flush() }
                     val terminal = try {
-                        runBlocking { convo.sendMessageAsync(prompt).collect { msg ->
+                        runBlocking { convo.sendMessageAsync(prompt, repetitionPenaltyConfig = repetitionPenalty).collect { msg ->
                             event(result("delta", msg, null).toString())
                         } }
                         withStats(result("delta", null, "stop"), convo)
@@ -149,6 +173,7 @@ internal class LiteRtServer(
 
     private fun withStats(response: JSONObject, convo: Conversation): JSONObject {
         val stats = runCatching { convo.getBenchmarkInfo() }.getOrNull() ?: return response
+        if (stats.lastDecodeTokenCount <= 0) return response
         response.put("usage", JSONObject().put("prompt_tokens", stats.lastPrefillTokenCount)
             .put("completion_tokens", stats.lastDecodeTokenCount)
             .put("total_tokens", stats.lastPrefillTokenCount + stats.lastDecodeTokenCount))

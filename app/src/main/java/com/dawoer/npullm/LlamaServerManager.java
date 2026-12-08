@@ -510,7 +510,21 @@ final class LlamaServerManager {
                 LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
                         newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
                         liteRtCpu, threads, mtpRequested);
-                server.open();
+                try {
+                    server.open();
+                } catch (LiteRtServer.DecodeCheckFailed failedGpu) {
+                    if (liteRtCpu) throw failedGpu;
+                    logLine("[LiteRT GPU] " + failedGpu.getMessage());
+                    label = "LiteRT CPU";
+                    pushState(ST_STARTING, UiLanguage.text("GPU 生成检查失败，正在验证 CPU…",
+                            "La GPU falló la prueba de generación. Verificando CPU…"));
+                    server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
+                            newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
+                            true, threads, mtpRequested);
+                    server.open();
+                    lastProfile = "litert-cpu";
+                }
+                if (composite) logLine("[" + label + "] 17 × 23 = 391 · OK");
                 liteRt = server;
                 pushState(ST_RUNNING, label);
             } catch (Exception | LinkageError e) {

@@ -140,7 +140,10 @@ final class ServerChatStreamer {
                         if (choices != null && choices.length() > 0) {
                             org.json.JSONObject delta = choices.getJSONObject(0).optJSONObject("delta");
                             String rp = reasoningPiece(delta);
-                            if (!rp.isEmpty()) emitReasoning(rp);
+                            if (!rp.isEmpty()) {
+                                if (firstTokMs < 0) firstTokMs = System.currentTimeMillis() - t0;
+                                emitReasoning(rp);
+                            }
                             String piece = deltaPiece(delta);
                             if (!piece.isEmpty()) {
                                 if (firstTokMs < 0) firstTokMs = System.currentTimeMillis() - t0;
@@ -166,10 +169,10 @@ final class ServerChatStreamer {
                 done(400, "{\"error\":\"" + errMsg.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}");
                 return;
             }
-            // No usage/timings seen (common on remote endpoints): fall back to
-            // the actual emitted token count so the UI never shows 0 tok.
-            if (stats.length() <= 2 && tok > 0) {
-                stats.append("{\"completion_tokens\":").append(tok)
+            // Chunk boundaries do not identify tokens. Preserve timing without inventing a token count.
+            if (stats.length() <= 2 && firstTokMs >= 0) {
+                stats.setLength(0);
+                stats.append("{\"content_chunks\":").append(tok)
                      .append(",\"total_ms\":").append(System.currentTimeMillis() - t0)
                      .append(",\"first_token_ms\":").append(Math.max(0, firstTokMs)).append('}');
             }
