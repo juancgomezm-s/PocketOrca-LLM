@@ -515,8 +515,7 @@ final class LlamaServerManager {
                         newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
                         liteRtCpu, threads, mtpRequested, liteRtNpu ? nativeDir : null);
                 if (composite && !liteRtCpu && !liteRtNpu)
-                    logLine("[LiteRT GPU] SoC=" + android.os.Build.SOC_MODEL + " · " + server.gpuPipeline()
-                            + " · FP32 · cache=off");
+                    logLine("[LiteRT GPU] SoC=" + android.os.Build.SOC_MODEL + " · runtime defaults · cache=off");
                 try {
                     server.open();
                 } catch (Exception gpuError) {
@@ -529,7 +528,6 @@ final class LlamaServerManager {
                     }
                     throw gpuError;
                 }
-                if (composite) logLine("[" + label + "] decode check OK");
                 liteRt = server;
                 pushState(ST_RUNNING, label);
             } catch (Exception | LinkageError e) {

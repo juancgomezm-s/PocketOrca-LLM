@@ -20,9 +20,6 @@ internal class LiteRtServer(
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
     private val qwenComposite = ModelFileHelper.isQwenComposite(File(modelPath))
-    private val useAdrenoIr = qwenComposite && !useCpu && npuLibraryDir == null &&
-        (android.os.Build.SOC_MODEL.startsWith("SM8550", ignoreCase = true) ||
-            android.os.Build.MODEL.startsWith("SM-S918", ignoreCase = true))
     private val gate = Semaphore(1)
     private val engineConfig = EngineConfig(modelPath = modelPath,
         backend = when {
@@ -30,7 +27,6 @@ internal class LiteRtServer(
             useCpu -> Backend.CPU(threadCount = threads.takeIf { it > 0 })
             else -> Backend.GPU()
         },
-        activationDataType = if (qwenComposite && !useCpu && npuLibraryDir == null) ActivationDataType.FLOAT32 else null,
         speculativeDecodingConfig = SpeculativeDecodingConfig(
             if (mtpRequested) SpeculativeDecodingMode.ON else SpeculativeDecodingMode.OFF),
         maxNumTokens = context.takeIf { it > 0 }, cacheDir = if (qwenComposite) ":nocache" else cacheDir)
@@ -49,46 +45,12 @@ internal class LiteRtServer(
                 }
             }
             ExperimentalFlags.enableBenchmark = true
-            val previousIr = ExperimentalFlags.gpuUseIrModel
-            try {
-                if (useAdrenoIr) ExperimentalFlags.gpuUseIrModel = true
-                engine = Engine(engineConfig)
-                engine.initialize()
-            } finally {
-                ExperimentalFlags.gpuUseIrModel = previousIr
-            }
-            if (qwenComposite) verifyDecode()
+            engine = Engine(engineConfig)
+            engine.initialize()
             start(SOCKET_READ_TIMEOUT, false)
         } catch (e: Throwable) {
             runCatching { engine.close() }
             throw e
-        }
-    }
-
-    fun gpuPipeline(): String = if (useAdrenoIr) "IrModel" else "default"
-
-    /** Test final-answer decoding on this device before publishing the endpoint. */
-    private fun verifyDecode() {
-        checkReply("What is 17 times 23? Answer only with the number.", "391", false)
-        if (useAdrenoIr)
-            checkReply("Responde solo con la palabra azul.", "azul", true)
-    }
-
-    private fun checkReply(prompt: String, expected: String, thinking: Boolean) {
-        val config = ConversationConfig(maxOutputToken = if (thinking) 96 else 48,
-            thinkingConfig = ThinkingConfig(thinking, if (thinking) 48 else -1),
-            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0))
-        engine.createConversation(config).use { conversation ->
-            val reply = StringBuilder()
-            runBlocking {
-                conversation.sendMessageAsync(prompt).collect { reply.append(it.toString()) }
-            }
-            val normalized = reply.trim().trim(' ', '.', '!', '"', '*', '`').toString()
-            if (!normalized.equals(expected, ignoreCase = true)) {
-                val sample = normalized.take(80).replace(Regex("""\s+"""), " ")
-                throw IllegalStateException(UiLanguage.text("生成检查失败", "Falló la prueba de generación", "Generation check failed", "生成檢查失敗") +
-                    " (expected=$expected, output=[$sample])")
-            }
         }
     }
 

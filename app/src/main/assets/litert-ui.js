@@ -87,4 +87,13 @@
     window.onModelPicked = file => { if (accepts(file)) showModel(file); };
     toggle.checked = !!bridge("liteRtSelected");
     showEngine(model);
+
+    const errorDetail = document.getElementById("engineStartError");
+    const stateMessage = document.getElementById("stateMsg");
+    function updateError() {
+        errorDetail.hidden = state !== "error" || !stateMessage.textContent;
+        errorDetail.textContent = errorDetail.hidden ? "" : stateMessage.textContent;
+    }
+    new MutationObserver(updateError).observe(stateMessage, { childList: true, subtree: true, characterData: true });
+    updateError();
 })();
