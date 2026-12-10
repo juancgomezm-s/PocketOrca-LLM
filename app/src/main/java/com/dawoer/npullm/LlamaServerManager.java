@@ -1,6 +1,14 @@
 package com.dawoer.npullm;
 
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.Context;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.Bundle;
+import android.os.IBinder;
+import android.os.ResultReceiver;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
@@ -151,6 +159,58 @@ final class LlamaServerManager {
 
     private volatile Process proc;              // htp path
     private LiteRtServer liteRt;
+    private QwenConnection qwen;
+
+    private final class QwenConnection implements ServiceConnection {
+        final String label;
+        final long startedAt = System.currentTimeMillis();
+        QwenConnection(String label) { this.label = label; }
+
+        final ResultReceiver reply = new ResultReceiver(main) {
+            @Override protected void onReceiveResult(int code, Bundle data) {
+                synchronized (LlamaServerManager.this) {
+                    if (qwen != QwenConnection.this) return;
+                    if (code == 1) {
+                        logLine("[" + label + "] SHA-256 OK");
+                        pushState(ST_RUNNING, label);
+                    } else fail(data.getString("error"));
+                }
+            }
+        };
+
+        private void fail(String reason) {
+            synchronized (LlamaServerManager.this) {
+                if (qwen != this) return;
+                qwen = null;
+                ctx.unbindService(this);
+                logLine("[" + label + "] " + reason);
+                pushState(ST_ERROR, label + " · " + reason);
+            }
+        }
+
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {}
+        @Override public void onServiceDisconnected(ComponentName name) {
+            new Thread(() -> {
+                String detail = "";
+                try {
+                    ActivityManager manager = ctx.getSystemService(ActivityManager.class);
+                    for (ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(null, 0, 8)) {
+                        if (exit.getTimestamp() < startedAt ||
+                                !(ctx.getPackageName() + ":qwen").equals(exit.getProcessName())) continue;
+                        detail = " (Android reason=" + exit.getReason() + ", status=" + exit.getStatus()
+                                + ", RSS=" + exit.getRss() / 1024 + " MiB)";
+                        break;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Some Android builds do not expose exit records immediately.
+                }
+                fail(UiLanguage.text("推理进程意外退出", "El proceso de inferencia terminó inesperadamente.",
+                        "The inference process exited unexpectedly.", "推理程序意外結束。") + detail);
+            }, "qwen-exit").start();
+        }
+        @Override public void onBindingDied(ComponentName name) { onServiceDisconnected(name); }
+        @Override public void onNullBinding(ComponentName name) { onServiceDisconnected(name); }
+    }
     private volatile JniServer jniServer;       // ocl/cpu path
     private volatile BmoeAdapter bmoe;          // v1.4.0: bmoe --session path
     private volatile BmoeServiceManager bmoeSvc; // vc105: bmoe 对外服务（bridge→CLI 两进程）
@@ -511,23 +571,25 @@ final class LlamaServerManager {
                 int tokens = composite ? Math.min(ctxSize > 0 ? ctxSize : ModelFileHelper.QWEN_COMPOSITE_CONTEXT,
                         ModelFileHelper.QWEN_COMPOSITE_CONTEXT) : ctxSize;
                 logLine("[" + label + "] " + file.getName() + " · ctx=" + tokens + " · MTP=" + mtpRequested);
-                LiteRtServer server = new LiteRtServer(publicOn ? "0.0.0.0" : "127.0.0.1",
-                        newPort, modelPath, ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
-                        liteRtCpu, threads, mtpRequested, liteRtNpu ? nativeDir : null);
-                if (composite && !liteRtCpu && !liteRtNpu)
-                    logLine("[LiteRT GPU] SoC=" + android.os.Build.SOC_MODEL + " · runtime defaults · cache=off");
-                try {
-                    server.open();
-                } catch (Exception gpuError) {
-                    if (composite && !liteRtCpu && !liteRtNpu) {
-                        logLine("[LiteRT GPU] " + gpuError);
-                        if (!ModelFileHelper.matchesPublishedQwen(file))
-                            throw new java.io.IOException(UiLanguage.text("模型 SHA-256 不匹配",
-                                    "El SHA-256 del modelo difiere del archivo publicado.", "The model SHA-256 differs from the published checksum.", "模型的 SHA-256 與發布版本不符。"), gpuError);
-                        logLine("[LiteRT GPU] SHA-256 OK");
+                String host = publicOn ? "0.0.0.0" : "127.0.0.1";
+                if (composite && !liteRtNpu) {
+                    QwenConnection connection = new QwenConnection(label);
+                    Intent request = new Intent(ctx, QwenEngineService.class)
+                            .putExtra("host", host).putExtra("port", newPort)
+                            .putExtra("model", modelPath).putExtra("key", lastApiKey)
+                            .putExtra("tokens", tokens).putExtra("cpu", liteRtCpu)
+                            .putExtra("threads", threads).putExtra("reply", connection.reply);
+                    if (!ctx.bindService(request, connection, Context.BIND_AUTO_CREATE)) {
+                        ctx.unbindService(connection);
+                        throw new IllegalStateException("LiteRT: bindService");
                     }
-                    throw gpuError;
+                    qwen = connection;
+                    return;
                 }
+                LiteRtServer server = new LiteRtServer(host, newPort, modelPath,
+                        ctx.getCacheDir().getAbsolutePath(), tokens, lastApiKey,
+                        liteRtCpu, threads, mtpRequested, liteRtNpu ? nativeDir : null);
+                server.open();
                 liteRt = server;
                 pushState(ST_RUNNING, label);
             } catch (Exception | LinkageError e) {
@@ -659,7 +721,10 @@ final class LlamaServerManager {
     synchronized void stop() {
         if ((state == ST_READY || state == ST_ERROR) && jniServer == null && jniThread == null) return;
         // adopted orphan has no Process handle — kill the port owner by name
-        if (liteRt != null) {
+        if (qwen != null) {
+            ctx.unbindService(qwen);
+            qwen = null;
+        } else if (liteRt != null) {
             liteRt.shutdown();
             liteRt = null;
         } else if (proc == null && jniServer == null) killOrphanByPort();

@@ -55,6 +55,8 @@
             android:name="moe.shizuku.client.V3_SUPPORT"
             android:value="true"/>
 
+        <service android:name=".QwenEngineService" android:exported="false" android:process=":qwen" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

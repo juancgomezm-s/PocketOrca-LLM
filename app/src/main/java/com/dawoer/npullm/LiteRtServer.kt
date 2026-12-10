@@ -20,6 +20,7 @@ internal class LiteRtServer(
 ) : NanoHTTPD(host, port) {
     private val model = File(modelPath).name
     private val qwenComposite = ModelFileHelper.isQwenComposite(File(modelPath))
+    private val qwenGpu = qwenComposite && !useCpu && npuLibraryDir == null
     private val gate = Semaphore(1)
     private val engineConfig = EngineConfig(modelPath = modelPath,
         backend = when {
@@ -29,7 +30,7 @@ internal class LiteRtServer(
         },
         speculativeDecodingConfig = SpeculativeDecodingConfig(
             if (mtpRequested) SpeculativeDecodingMode.ON else SpeculativeDecodingMode.OFF),
-        maxNumTokens = context.takeIf { it > 0 }, cacheDir = if (qwenComposite) ":nocache" else cacheDir)
+        maxNumTokens = context.takeIf { it > 0 }, cacheDir = if (qwenGpu) ":nocache" else cacheDir)
     private lateinit var engine: Engine
     @Volatile private var closing = false
     @Volatile private var active: Conversation? = null
@@ -45,6 +46,11 @@ internal class LiteRtServer(
                 }
             }
             ExperimentalFlags.enableBenchmark = true
+            // The Qwen worker has its own runtime. Use the IR path with model-selected precision.
+            if (qwenGpu && (android.os.Build.SOC_MODEL.startsWith("SM8550", ignoreCase = true) ||
+                    android.os.Build.MODEL.startsWith("SM-S918", ignoreCase = true))) {
+                ExperimentalFlags.gpuUseIrModel = true
+            }
             engine = Engine(engineConfig)
             engine.initialize()
             start(SOCKET_READ_TIMEOUT, false)
