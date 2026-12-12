@@ -337,17 +337,24 @@ public final class LlamaLogicTest {
         LlamaServerManager.applyExecEnvPolicy(cpuEnv, false);
         eq(cpuEnv.get("GGML_HEXAGON_ARCH"), "79", "cpu: GGML_HEXAGON_ARCH=79 injected");
         eq(cpuEnv.get("GGML_HEXAGON_DEVICES"), "none", "cpu: GGML_HEXAGON_DEVICES=none injected");
+        eq(cpuEnv.get("GGML_OPENCL_COOPK_DP4A"), "0", "hotfix155: exec OpenCL pin");
         java.util.Map<String, String> htpEnv = new java.util.HashMap<>();
         LlamaServerManager.applyExecEnvPolicy(htpEnv, true);
         eq(htpEnv.containsKey("GGML_HEXAGON_ARCH"), false, "htp: ARCH untouched");
         eq(htpEnv.containsKey("GGML_HEXAGON_DEVICES"), false, "htp: DEVICES untouched");
+        eq(htpEnv.get("GGML_OPENCL_COOPK_DP4A"), "0", "hotfix155: HTP child OpenCL pin");
+        String jni = readSrc("app/src/main/java/com/dawoer/npullm/JniServer.java");
+        int envPos = jni.indexOf("Os.setenv(ENV_COOPK_DP4A, \"0\", true)");
+        int loadPos = jni.indexOf("System.loadLibrary(\"ggml-opencl\")");
+        eq(envPos >= 0 && loadPos > envPos, true, "hotfix155: JNI pin before load");
         // engine identity guard: htp must remain the only exec profile allowed
         // to touch hexagon; vc74 adds the bmoe profile (4 total)
         String raw = new String(java.nio.file.Files.readAllBytes(
                 java.nio.file.Paths.get("app/src/main/assets/profiles.json")),
                 java.nio.charset.StandardCharsets.UTF_8);
         org.json.JSONObject profs = new org.json.JSONObject(raw).getJSONObject("profiles");
-        eq(profs.length(), 5, "profiles count (vc90: -rpc, +mtp)");
+        eq(profs.length(), 6, "dual fork profiles count");
+        eq(profs.has("adreno-b13041") && profs.has("mtp"), true, "dual exec profiles retained");
         eq(profs.has("htp") && profs.has("cpu") && profs.has("ocl"), true,
                 "engine ids htp/ocl/cpu unchanged");
         eq("bmoe".equals(profs.getJSONObject("bmoe").optString("engine")), true,
@@ -358,7 +365,7 @@ public final class LlamaLogicTest {
      * vc69: htp-only env overlay (Download/npullm-htp-env.json) applied via
      * the 3-arg applyExecEnvPolicy overload. Contract:
      *  - non-htp: overlay never applied, ARCH/DEVICES poison-guard still injected
-     *  - htp + null/empty/malformed overlay: DMA64 pin only (vc98); no overlay entries
+     *  - htp + null/empty/malformed overlay: DMA64 and OpenCL pins (vc98/vc221r2); no overlay entries
      *  - htp + valid overlay: string/number/bool values injected, trimmed;
      *    null/JSON-null/empty-string values skipped; unknown keys passed as-is
      */
@@ -370,20 +377,23 @@ public final class LlamaLogicTest {
         eq(cpuEnv.containsKey("GGML_HEXAGON_OPBATCH"), false, "non-htp: overlay ignored");
         eq(cpuEnv.get("GGML_HEXAGON_ARCH"), "79", "non-htp: poison guard kept");
         eq(cpuEnv.get("GGML_HEXAGON_DEVICES"), "none", "non-htp: DEVICES=none kept");
-        // 2. htp + null overlay = DMA64 pin only (vc98)
+        // 2. htp + null overlay = DMA64 and OpenCL pins (vc98/vc221r2)
         java.util.Map<String, String> h0 = new java.util.HashMap<>();
         LlamaServerManager.applyExecEnvPolicy(h0, true, null);
-        eq(h0.size(), 1, "vc98: htp + null overlay -> exactly the DMA64 pin");
+        eq(h0.size(), 2, "hotfix155: htp + null overlay -> two defaults");
+        eq(h0.get("GGML_OPENCL_COOPK_DP4A"), "0", "hotfix155: null overlay OpenCL pin");
         eq(h0.get("GGML_HEXAGON_DMA64"), "0", "vc98: pin value is 0");
-        // 3. htp + empty object = DMA64 pin only (vc98)
+        // 3. htp + empty object = DMA64 and OpenCL pins (vc98/vc221r2)
         java.util.Map<String, String> h1 = new java.util.HashMap<>();
         LlamaServerManager.applyExecEnvPolicy(h1, true, "{}");
-        eq(h1.size(), 1, "vc98: htp + empty object -> exactly the DMA64 pin");
+        eq(h1.size(), 2, "hotfix155: htp + empty overlay -> two defaults");
+        eq(h1.get("GGML_OPENCL_COOPK_DP4A"), "0", "hotfix155: empty overlay OpenCL pin");
         eq(h1.get("GGML_HEXAGON_DMA64"), "0", "vc98: pin value is 0");
         // 4. htp + malformed JSON = DMA64 pin only (vc98, silent otherwise)
         java.util.Map<String, String> h2 = new java.util.HashMap<>();
         LlamaServerManager.applyExecEnvPolicy(h2, true, "{\"GGML_HEXAGON_OPBATCH\": ");
-        eq(h2.size(), 1, "vc98: htp + malformed json -> exactly the DMA64 pin");
+        eq(h2.size(), 2, "hotfix155: htp + malformed overlay -> two defaults");
+        eq(h2.get("GGML_OPENCL_COOPK_DP4A"), "0", "hotfix155: malformed json OpenCL pin");
         eq(h2.get("GGML_HEXAGON_DMA64"), "0", "vc98: pin value is 0");
         // 5. htp + valid overlay: all value shapes injected
         java.util.Map<String, String> h3 = new java.util.HashMap<>();
