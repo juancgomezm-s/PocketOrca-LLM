@@ -7076,7 +7076,8 @@ public final class LlamaLogicTest {
 
             // C) prepare() 设备模式仍会在放完主判后跑闭包
             String vd = readSrc("app/src/main/java/com/dawoer/npullm/VendorDsp.java");
-            eq(vd.contains("closeDeps(outDir, nativeDir, sysDirs, log)"), true, "vc212C: prepare 接闭包");
+            eq(vd.contains("closeDeps(outDir, nativeDir, sysDirs, log, depOrder)"), true, "hotfix155: ordered closure wired");
+            eq(vd.contains("static int closeDeps(File outDir, File nativeDir, String[] sysDirs, List<String> log) {"), true, "hotfix155: original overload retained");
             eq(vd.contains("vendor.qti.hardware.dsp@1.0.so"), true, "vc212C: 根因在码内留档");
             eq(vd.contains("import android"), false, "vc212C: VendorDsp 无 android 依赖");
             String bs = readSrc("build.sh");
